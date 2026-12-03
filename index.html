@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e8412a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>畫室資料庫</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&family=Shippori+Mincho:wght@500;700&family=LXGW+WenKai+TC&family=DotGothic16&family=DM+Serif+Display&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: left rail navigation + one working column; every section is a tool that can save into the current project. */
+:root{
+  --bg:#f3f2f8; --surface:#ffffff; --ink:#1d1b2f; --muted:#6a6780; --line:#e1dfec;
+  --accent:#e8412a; --accent-ink:#ffffff; --accent2:#3b3fd9; --soft:#ebe9f6;
+  --f-display:"Bricolage Grotesque","Noto Sans TC",system-ui,sans-serif;
+  --f-body:"Noto Sans TC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --noise:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#14131f; --surface:#1e1d2e; --ink:#efeef8; --muted:#9d9bb5; --line:#2f2d45; --accent:#ff6a4f; --accent-ink:#1a0d09; --accent2:#9094ff; --soft:#262540; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14131f; --surface:#1e1d2e; --ink:#efeef8; --muted:#9d9bb5; --line:#2f2d45; --accent:#ff6a4f; --accent-ink:#1a0d09; --accent2:#9094ff; --soft:#262540; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.6 var(--f-body)}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:clamp(28px,4.6vw,46px);line-height:1.12;font-weight:800}
+h2{font-size:24px;font-weight:700}
+h3{font-size:16px;font-weight:700}
+p{margin:0}
+a{color:var(--accent2)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+.rail{position:sticky;top:0;height:100vh;padding:22px 14px;display:flex;flex-direction:column;gap:18px;border-right:1px solid var(--line);background:var(--surface)}
+.brand{font:800 20px/1 var(--f-display);padding:0 8px;display:flex;align-items:center;gap:8px}
+.brand i{width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:8px 4px 0 -2px var(--accent2)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{padding:9px 12px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:500;display:flex;justify-content:space-between;align-items:center}
+.nav a:hover{background:var(--soft)}
+.nav a[aria-current="page"]{background:var(--ink);color:var(--bg)}
+.rail .foot{margin-top:auto;font-size:12px;color:var(--muted);padding:0 8px}
+.main{padding:22px clamp(16px,3vw,40px) 60px;min-width:0}
+.top{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-bottom:22px}
+.top label{font-size:12px;color:var(--muted)}
+select,input[type=text],input[type=search],textarea,input[type=number]{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:8px 11px;min-width:0}
+textarea{width:100%;min-height:84px;resize:vertical}
+.btn{white-space:nowrap;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:7px 12px;font-weight:500}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.ink{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.sm{padding:4px 9px;font-size:13px}
+.sec{margin-top:34px}
+.sec>h2{margin-bottom:6px}
+.sub{color:var(--muted);max-width:68ch}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:4px 13px;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tag{font-size:11px;color:var(--muted);background:var(--soft);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.tags{display:flex;gap:4px;flex-wrap:wrap}
+.strip{display:flex;height:96px;border-radius:10px;overflow:hidden}
+.sw{flex:1;border:0;display:flex;align-items:flex-end;justify-content:center;padding:0 0 6px;font:500 10px/1 var(--f-body);letter-spacing:.02em;min-width:0}
+.sw span{opacity:0;transition:opacity .15s}
+.sw:hover span,.sw:focus-visible span{opacity:1}
+.hero{padding:6px 0 4px}
+.hero p{margin-top:12px;font-size:17px;color:var(--muted);max-width:56ch}
+.search{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+.search input{flex:1 1 260px;font-size:16px;padding:11px 14px}
+.links{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));margin-top:14px}
+.links a{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:10px 12px;text-decoration:none;color:var(--ink)}
+.links a:hover{border-color:var(--accent2)}
+.links small{color:var(--muted)}
+.tile{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.tile:hover{border-color:var(--ink)}
+.tile b{font:700 17px var(--f-display)}
+.tile span{color:var(--muted);font-size:14px}
+.th{aspect-ratio:4/3;border-radius:10px;position:relative;overflow:hidden;background:var(--c1)}
+.th::before,.th::after{content:"";position:absolute}
+.th::before{width:46%;aspect-ratio:1;border-radius:50%;background:var(--c3);left:14%;top:18%}
+.th::after{width:34%;height:44%;background:var(--c4);right:12%;bottom:10%;border-radius:8px}
+.t-grain{background:radial-gradient(circle at 30% 30%,var(--c2),transparent 60%),radial-gradient(circle at 78% 72%,var(--c5),transparent 55%),var(--c1)}
+.t-grain i,.t-neon i{position:absolute;inset:0;background:var(--noise);opacity:.7}
+.t-halftone{background:radial-gradient(var(--c2) 32%,transparent 35%) 0 0/9px 9px,var(--c1)}
+.t-wash{background:radial-gradient(ellipse at 25% 35%,var(--c2) 0,transparent 60%),radial-gradient(ellipse at 70% 65%,var(--c5) 0,transparent 55%),var(--c1)}
+.t-wash::before,.t-wash::after{filter:blur(10px);opacity:.8}
+.t-neon{background:linear-gradient(transparent 94%,var(--c3) 95%) 0 0/100% 14px,linear-gradient(90deg,transparent 94%,var(--c3) 95%) 0 0/14px 100%,var(--c1)}
+.t-neon::before{box-shadow:0 0 22px var(--c5)}
+.t-retro{background:repeating-conic-gradient(from 0deg at 50% 100%,var(--c2) 0 8deg,var(--c1) 8deg 16deg)}
+.t-riso::before{mix-blend-mode:multiply}.t-riso::after{mix-blend-mode:multiply;left:30%;border-radius:50%}
+.t-line{background:repeating-linear-gradient(0deg,transparent 0 11px,var(--c2) 11px 12px),var(--c1)}
+.t-line::before,.t-line::after{background:transparent;border:3px solid var(--c3)}
+.t-pixel::before,.t-pixel::after{border-radius:0}
+.t-pixel{background:conic-gradient(var(--c2) 25%,var(--c1) 0 50%,var(--c2) 0 75%,var(--c1) 0) 0 0/16px 16px}
+.t-clay::before{box-shadow:inset -8px -8px 14px rgba(0,0,0,.22),inset 6px 6px 12px rgba(255,255,255,.45)}
+.t-clay::after{box-shadow:inset -8px -8px 14px rgba(0,0,0,.22),inset 6px 6px 12px rgba(255,255,255,.45);border-radius:40%}
+.t-paint{background:linear-gradient(115deg,var(--c1) 0 40%,var(--c2) 40% 70%,var(--c5) 70%)}
+.t-paint::before{border-radius:30% 70% 60% 40%}
+.t-min::after{display:none}
+.form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:14px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:13px;color:var(--muted)}
+.field.wide{grid-column:1/-1}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+.demo{height:92px;border-radius:10px;display:grid;place-items:center;font:800 28px var(--f-display);overflow:hidden;position:relative}
+.d-grain{background:var(--noise),linear-gradient(135deg,#ff8a5c,#7a2ff7);color:#fff}
+.d-glow{background:#14102a;color:#fff;text-shadow:0 0 6px #ff6aa8,0 0 18px #ff6aa8,0 0 38px #7a2ff7}
+.d-chroma{background:#111;color:#fff;text-shadow:-3px 0 #00e5ff,3px 0 #ff2e63}
+.d-half{background:radial-gradient(#e8412a 35%,transparent 38%) 0 0/9px 9px,#ffe9a8;color:#1d1b2f}
+.d-duo{background:linear-gradient(135deg,#2b1b6b,#ff5e8a);color:#fff}
+.d-mult{background:radial-gradient(circle at 38% 50%,#ff6b9d 0 26%,transparent 27%),radial-gradient(circle at 62% 50%,#37b6ff 0 26%,transparent 27%),#fff6e0;background-blend-mode:multiply;color:transparent}
+.d-stick{background:#bde0fe;color:#ff4d6d;-webkit-text-stroke:7px #fff;paint-order:stroke fill;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25))}
+.d-paper{background:var(--noise),#efe6d2;background-blend-mode:multiply;color:#5b4a2e}
+.d-rim{background:#22203a;color:transparent}
+.d-rim::after{content:"";width:62px;height:62px;border-radius:50%;background:#3a2f6b;box-shadow:inset 7px 5px 0 -2px #ff9a62,inset -7px -5px 0 -2px #4f56ff}
+.d-riso{background:#f6efe0;color:#ff4f81;text-shadow:4px 3px 0 rgba(0,119,255,.65)}
+.d-atm{background:linear-gradient(to top,#1d2442 0 28%,#3a4a8c 28% 52%,#8fa7e0 52% 74%,#dbe6ff 74%);color:transparent}
+.d-motion{background:#0f1020;color:#fff}
+.d-motion span{filter:blur(1.5px);text-shadow:-16px 0 8px rgba(255,255,255,.35),-32px 0 10px rgba(255,255,255,.18)}
+.steps{margin:0;padding-left:18px;font-size:14px;color:var(--ink)}
+.steps li{margin:2px 0}
+.steps b{font-size:12px;color:var(--accent2)}
+.mat{height:130px;border-radius:10px;border:1px solid var(--line)}
+code,pre{font-family:"Space Mono",ui-monospace,monospace;font-size:12px}
+pre{white-space:pre-wrap;word-break:break-all;background:var(--soft);padding:8px 10px;border-radius:8px;margin:0;max-height:110px;overflow:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--muted);font-weight:500}
+.scroll{overflow-x:auto}
+.fontsample{font-size:26px;line-height:1.3}
+.todo li{margin:6px 0}
+.pill{font-size:11px;border-radius:99px;padding:1px 9px;background:var(--soft);color:var(--muted);margin-left:6px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:99px;font-size:14px;z-index:9;pointer-events:none}
+.boardgrp{margin-top:18px}
+.boardgrp h3{margin-bottom:8px;display:flex;gap:8px;align-items:baseline}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dot{width:38px;height:38px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.chatlog{overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:10px;min-height:160px}
+.msg{max-width:94%;padding:9px 12px;border-radius:12px;font-size:14px;line-height:1.6;word-break:break-word}
+.msg.u{align-self:flex-end;background:var(--ink);color:var(--bg)}
+.msg.a{align-self:flex-start;background:var(--soft)}
+.msg.err{background:transparent;border:1px solid var(--accent);color:var(--accent)}
+.msg ul{margin:4px 0;padding-left:18px}
+.msg .src{font-size:12px;color:var(--muted);margin-top:6px}
+.msg .src a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hxb{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:0 6px 0 3px;font:500 12px var(--f-body);display:inline-flex;gap:4px;align-items:center}
+.hxb i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid var(--line)}
+.askbar{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
+.askbar textarea{min-height:48px}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+details.set{margin-top:12px}
+details.set summary{cursor:pointer;color:var(--muted);font-size:13px}
+.mini{padding:12px;display:flex;flex-direction:column;gap:10px}
+.alinks{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-top:14px}
+.alink{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px;text-decoration:none;color:var(--ink);min-width:0}
+.alink:hover{border-color:var(--accent2)}
+.alink .d{font-size:13px;color:var(--muted)}
+.alink small{color:var(--accent2);margin-top:auto}
+.alink .row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.badge{font-size:11px;border-radius:99px;padding:1px 8px;white-space:nowrap;background:var(--soft);color:var(--muted)}
+.badge.free{background:#d9f3e3;color:#14633a}
+.badge.mix{background:#fff1cc;color:#7a5200}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .badge.free{background:#17402b;color:#8fe0b2}:root:not([data-theme="light"]) .badge.mix{background:#493a12;color:#f3d27a}}
+:root[data-theme="dark"] .badge.free{background:#17402b;color:#8fe0b2}
+:root[data-theme="dark"] .badge.mix{background:#493a12;color:#f3d27a}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  .rail{position:static;height:auto;flex-direction:row;align-items:center;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line);gap:10px;overflow-x:auto}
+  .nav{flex-direction:row}
+  .nav a{white-space:nowrap;padding:7px 11px}
+  .rail .foot{display:none}
+  .top{justify-content:flex-start}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><i></i><span id="brand">畫室資料庫</span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot" id="foot"></div>
+  </aside>
+  <main class="main">
+    <div class="top" id="top"></div>
+    <div id="view"></div>
+  </main>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script>
+"use strict";
+/* ---------- state ---------- */
+const KEY="atelier-v1";
+const initState=()=>({lang:"zh",cur:null,projects:[]});
+let state;
+try{state=JSON.parse(localStorage.getItem(KEY)||"null")||initState()}catch(e){state=initState()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
+const T=(z,e)=>state.lang==="zh"?z:e;
+const tr=a=>Array.isArray(a)?a[state.lang==="zh"?0:1]:a;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const curProj=()=>state.projects.find(p=>p.id===state.cur)||null;
+let confirmDel=false, Q="", G=null, EX=null, colorTag="all", styleFilter="all", fxFilter="all", lookTab="fx";
+
+/* ---------- color helpers ---------- */
+function hexToHsl(h){h=h.replace("#","");const r=parseInt(h.slice(0,2),16)/255,g=parseInt(h.slice(2,4),16)/255,b=parseInt(h.slice(4,6),16)/255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let H=0,S=0;const L=(mx+mn)/2;
+  if(mx!==mn){const d=mx-mn;S=L>.5?d/(2-mx-mn):d/(mx+mn);
+    H=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;H*=60}
+  return[H,S*100,L*100]}
+function hslToHex(h,s,l){h=((h%360)+360)%360;s=Math.max(0,Math.min(100,s))/100;l=Math.max(0,Math.min(100,l))/100;
+  const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));
+  return"#"+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,"0")).join("").toUpperCase()}
+function fg(hex){const h=hex.replace("#","");const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);return(r*299+g*587+b*114)/1000>150?"#111":"#fff"}
+const harmonies={
+  analogous:{n:["類似色","Analogous"],f:(h,s,l)=>[[h-30,s,l],[h-15,s,l],[h,s,l],[h+15,s,l+6],[h+30,s,l+12]]},
+  complementary:{n:["互補色","Complementary"],f:(h,s,l)=>[[h,s,l],[h,s*.6,l+22],[h+180,s,l],[h+180,s*.7,l-18],[h,10,94]]},
+  triad:{n:["三等分","Triadic"],f:(h,s,l)=>[[h,s,l],[h+120,s,l],[h+240,s,l],[h,s*.5,l+28],[h,s,l-30]]},
+  split:{n:["分裂互補","Split-complementary"],f:(h,s,l)=>[[h,s,l],[h+150,s,l],[h+210,s,l],[h,s*.4,92],[h,s,l-32]]},
+  mono:{n:["單色漸階","Monochrome"],f:(h,s,l)=>[[h,s,16],[h,s,32],[h,s,l],[h,s*.7,74],[h,s*.4,92]]}
+};
+function genPalette(hex,kind){const[h,s,l]=hexToHsl(hex);return harmonies[kind].f(h,s,Math.max(30,Math.min(60,l))).map(a=>hslToHex(a[0],a[1],a[2]))}
+function extract(img){const c=document.createElement("canvas");const w=64;c.width=w;c.height=Math.max(1,Math.round(w*img.naturalHeight/img.naturalWidth));
+  const x=c.getContext("2d");x.drawImage(img,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data;const B={};
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;const k=(d[i]>>5)+","+(d[i+1]>>5)+","+(d[i+2]>>5);const b=B[k]||(B[k]={n:0,r:0,g:0,b:0});b.n++;b.r+=d[i];b.g+=d[i+1];b.b+=d[i+2]}
+  const arr=Object.values(B).sort((a,b)=>b.n-a.n).map(b=>[b.r/b.n,b.g/b.n,b.b/b.n]);const out=[];
+  for(const c1 of arr){if(out.every(o=>Math.hypot(o[0]-c1[0],o[1]-c1[1],o[2]-c1[2])>55))out.push(c1);if(out.length===5)break}
+  return out.map(c=>"#"+c.map(v=>Math.round(v).toString(16).padStart(2,"0")).join("").toUpperCase())}
+
+/* ---------- data ---------- */
+const TAGS=[["all","全部","All"],["pastel","柔和","Pastel"],["retro","復古","Retro"],["dark","暗調","Dark"],["nature","自然","Nature"],["neon","霓虹","Neon"],["earth","大地","Earth"],["ocean","海洋","Ocean"],["sunset","日落","Sunset"],["cool","冷調","Cool"],["warm","暖調","Warm"]];
+const P=(id,zh,en,tags,c)=>({id,n:[zh,en],t:tags.split(" "),c});
+const PALS=[
+P("p1","薄霧晨光","Misty Dawn","pastel cool",["#E8EEF7","#C7D7EE","#A5B8DD","#F2D4E0","#FFF3E6"]),
+P("p2","復古印刷","Retro Print","retro warm",["#F4E4C1","#E8A33D","#C8452F","#2E5C6E","#1F2A38"]),
+P("p3","午夜霓虹","Midnight Neon","neon dark",["#0B0C1E","#2B1B5A","#7A2FF7","#FF2E93","#00F0FF"]),
+P("p4","森林呼吸","Forest Breath","nature cool",["#1F3B2D","#3F6B4E","#7FA383","#C9D8B6","#F1EFD9"]),
+P("p5","蜜桃汽水","Peach Soda","pastel warm",["#FFE3D8","#FFB5A7","#FF8FA3","#FFD6A5","#CDEAC0"]),
+P("p6","大地陶土","Terracotta Earth","earth warm",["#3D2B1F","#8C5A3C","#C98B5E","#E8C9A0","#F6EBDD"]),
+P("p7","深海藍調","Deep Ocean","ocean cool dark",["#03122F","#0B3C6F","#1E6FA8","#5FB0D6","#D4F1F9"]),
+P("p8","日落公路","Sunset Drive","sunset warm",["#2A1B3D","#6B2D5C","#D8456B","#F68B4A","#FFD166"]),
+P("p9","水彩花園","Watercolor Garden","pastel nature",["#F7D9E3","#E7B6D1","#B8D8BA","#F4E8A8","#A8C8E8"]),
+P("p10","墨與朱","Ink & Vermilion","dark retro",["#111111","#3A3A3A","#EDE6D6","#D7263D","#B5A58A"]),
+P("p11","糖果機","Candy Machine","neon pastel",["#FF6FB5","#FFD23F","#3DDAD7","#6C63FF","#FFF8F0"]),
+P("p12","北歐冷靜","Nordic Calm","cool pastel",["#EEF1F4","#CBD5DE","#8FA3B5","#4D6275","#26313C"]),
+P("p13","秋日咖啡","Autumn Coffee","earth warm",["#2B1D14","#5E3B26","#A9714B","#D9B38C","#F3E5D0"]),
+P("p14","賽博黃昏","Cyber Dusk","neon dark sunset",["#120D2B","#3B1E6E","#C13584","#FF7A45","#F9F871"]),
+P("p15","抹茶牛奶","Matcha Latte","nature pastel",["#F4F1E6","#D8E2C2","#A9C08A","#6E8B5B","#3C4F3A"]),
+P("p16","灰藍復古","Dusty Retro","retro cool",["#E7DFD2","#B7B8AE","#7C8B94","#4C5C6B","#2E3440"]),
+P("p17","熔岩核心","Lava Core","dark warm neon",["#0E0A0A","#3D0C11","#A4161A","#FF5A1F","#FFC857"]),
+P("p18","雪地粉彩","Snow Pastel","pastel cool",["#FFFFFF","#E3F2FD","#D1C4E9","#F8BBD0","#B2EBF2"]),
+P("p19","孔雀石","Malachite","nature dark",["#06201A","#0B4F3F","#14866D","#5CC8A3","#E2F7EC"]),
+P("p20","紙雜誌","Paper Zine","retro warm",["#F5F0E6","#1B1B1B","#FF4F33","#2D5BFF","#FFD400"]),
+P("p21","薰衣草夜","Lavender Night","dark cool pastel",["#1A1530","#3C2F6B","#7D6BC4","#B9A9E8","#EDE7FF"]),
+P("p22","檸檬海鹽","Lemon Sea Salt","pastel ocean",["#FFF9C4","#FFF176","#80DEEA","#26C6DA","#006064"]),
+P("p23","古董玫瑰","Antique Rose","retro pastel",["#F2E2E0","#D9A5A9","#A9566B","#5A2A3C","#2B1420"]),
+P("p24","太空漫遊","Space Odyssey","dark neon cool",["#05060F","#1B2A49","#3E64FF","#A1F0FF","#F7F7FF"])
+];
+const S=(id,zh,en,cls,kw,pal,dz,de,tz,te,wz,we,uz,ue)=>({id,n:[zh,en],cls,kw,pal,d:[dz,de],tech:[tz,te],why:[wz,we],use:[uz,ue]});
+const STYLES=[
+S("s1","顆粒噴槍","Grainy Airbrush","t-grain","grainy gradient illustration",["#F6E7D8","#FF8A5C","#7A2FF7","#2B1B5A","#FFD6A5"],"柔和漸層加上細顆粒，質感像印刷品。","Soft gradients with fine grain, like a print.","噴槍大筆刷鋪色，最上層疊雜訊，模式用柔光。","Block colors with a big airbrush, add noise on top in Soft Light.","顆粒讓數位漸層不顯得塑膠，也容易統一整組作品。","Grain keeps digital gradients from looking plastic and unifies a series.","封面、海報、專輯插畫","Covers, posters, album art"),
+S("s2","半調網點","Halftone Pop","t-halftone","halftone pop art illustration",["#FFE9A8","#E8412A","#2D5BFF","#1B1B1B","#FFFFFF"],"用網點表現陰影與漸層，波普感強。","Dots build shade and gradients with a pop-art feel.","先用灰階畫明暗，再轉半調網屏，最後上單色。","Paint values in grayscale, convert to halftone, then tint.","高對比、少色數，縮小後仍然辨識度高。","High contrast and few colors stay readable at small sizes.","周邊、貼紙、漫畫風封面","Merch, stickers, comic covers"),
+S("s3","扁平幾何","Flat Geometric","t-flat","flat geometric illustration",["#FDF3E1","#2A9D8F","#E9C46A","#F4A261","#264653"],"純色塊與基本形組成，邊緣乾淨。","Pure color blocks and basic shapes with clean edges.","用形狀工具建構輪廓，限制 5 色內，避免漸層。","Build silhouettes with shape tools, stay within 5 colors, avoid gradients.","結構清楚，客戶容易改色與延伸成系列。","Clear structure, easy to recolor and extend into a series.","品牌插圖、資訊圖表、網站插畫","Brand art, infographics, web illustration"),
+S("s4","日系水彩","Soft Watercolor","t-wash","japanese watercolor illustration",["#FBF4EC","#F5C6D0","#B8D8E8","#9DBF9E","#F7E2A4"],"透明疊色與暈染邊緣，留白多。","Transparent layers, bled edges and lots of white space.","使用水彩筆刷，色彩增值疊色，邊緣保留不規則暈染。","Use watercolor brushes, layer in Multiply, keep edges irregular.","留白與低飽和讓畫面透氣，適合溫柔題材。","White space and low saturation give a gentle, airy mood.","繪本、飲品包裝插圖、手帳","Picture books, drink packaging, planners"),
+S("s5","賽博霓虹","Cyber Neon","t-neon","cyberpunk neon illustration",["#0B0C1E","#7A2FF7","#FF2E93","#00F0FF","#F9F871"],"深色底搭配高飽和發光，常有網格與城市夜景。","Dark base with saturated glow, often grids and night cities.","黑底畫主體，複製圖層加高斯模糊，模式用加亮。","Paint on black, duplicate with Gaussian blur, set to Add.","光源明確，視覺衝擊力強，容易做出氛圍。","A clear light source gives strong impact and instant mood.","遊戲、音樂活動、概念設計","Games, music events, concept art"),
+S("s6","復古海報","Retro Poster","t-retro","vintage travel poster illustration",["#F4E4C1","#E8A33D","#C8452F","#2E5C6E","#1F2A38"],"放射線、簡化人物、舊紙色調。","Sunburst lines, simplified figures, aged-paper tones.","限制色板，加紙紋疊層與輕微錯位。","Limit the palette, add paper texture and slight misregistration.","色數少、構圖強，粗字體搭配很容易成立。","Few colors and strong composition pair easily with bold type.","活動海報、咖啡店、旅遊主題","Event posters, cafes, travel themes"),
+S("s7","Risograph 雙色","Riso Duotone","t-riso","risograph illustration",["#F6EFE0","#FF4F81","#0077FF","#FFD400","#1B1B1B"],"兩三個專色重疊產生新色，帶輕微錯位。","Two or three spot inks overlap into new colors with slight offset.","每個專色一層，模式用色彩增值，錯位 2 到 3 px。","One layer per ink in Multiply, offset 2-3 px.","重疊色天然豐富，成本低也有獨特手感。","Overlaps create rich colors and a handmade feel at low cost.","獨立刊物、明信片、展覽視覺","Zines, postcards, exhibition visuals"),
+S("s8","線稿塗鴉","Line Doodle","t-line","line art doodle illustration",["#FFFDF7","#1B1B1B","#FF6B6B","#4ECDC4","#FFE66D"],"粗細一致的線條，搭配少量色塊。","Even-weight lines with a few color accents.","穩定筆刷畫輪廓，色塊故意錯開線稿。","Draw outlines with a stabilized brush, offset color blocks from the line.","親切、辨識度高，產出速度快。","Friendly, recognizable and fast to produce.","貼圖、社群插圖、手冊","Stickers, social art, handbooks"),
+S("s9","像素藝術","Pixel Art","t-pixel","pixel art illustration",["#1A1C2C","#5D275D","#B13E53","#EF7D57","#FFCD75"],"低解析度方格，色數受限。","Low-resolution grid with a limited palette.","畫布設 64 至 256 px，關閉抗鋸齒，色板固定。","Canvas at 64-256 px, antialiasing off, fixed palette.","限制本身就是風格，放大後依然清晰。","The constraint is the style, and it stays sharp when scaled.","遊戲、頭像、表情貼","Games, avatars, emotes"),
+S("s10","厚塗水粉","Gouache Painterly","t-paint","gouache digital painting",["#F2E8D5","#D9A05B","#5B8E7D","#BC4B51","#8CB369"],"可見筆觸、不透明塊面、溫暖光影。","Visible strokes, opaque shapes, warm light.","用方筆刷分大塊面，再逐層縮小筆刷調整。","Block in big shapes with a flat brush, then refine with smaller ones.","筆觸保留手感，色塊簡潔而不單調。","Strokes keep the hand feel; shapes stay simple but alive.","繪本、風景插畫、書封","Picture books, landscapes, book covers"),
+S("s11","黏土質感","Soft Clay 3D","t-clay","clay 3d illustration",["#FFD9E2","#FFB86B","#8EC5FC","#C3AED6","#FFF4E0"],"圓潤立體形狀，柔和高光與陰影。","Rounded forms with soft highlights and shadows.","基本形加內陰影，高光用小筆刷點出，也可用 3D 工具渲染。","Basic forms with inner shadows and small highlights, or render in 3D.","形狀簡單，光影統一就很有質感。","Simple shapes read well when the lighting is consistent.","App 插圖、圖標、行銷視覺","App art, icons, marketing visuals"),
+S("s12","極簡人物","Minimal Character","t-min","minimal character illustration",["#F5F5F0","#222222","#E76F51","#F4D35E","#89B0AE"],"簡化五官與身形，大面積留白。","Simplified features and bodies with generous space.","先抓剪影，再減去細節，只留一個重點色。","Start from the silhouette, strip details, keep one accent color.","留白給文字與版面，容易套進設計稿。","Space for type makes it easy to place in layouts.","品牌插圖、編輯插畫、封面","Brand art, editorial, covers")
+];
+const FX=[
+{id:"f1",cls:"d-grain",demo:"Grain",n:["顆粒雜訊","Film Grain"],tag:"texture",z:["Procreate：調整 > 雜訊，選「雜訊」並降到 10-20%","Photoshop：濾鏡 > 雜訊 > 增加雜訊（單色），圖層模式用柔光"],e:["Procreate: Adjustments > Noise, keep 10-20%","Photoshop: Filter > Noise > Add Noise (Monochromatic), layer mode Soft Light"],css:"background-image:url(noise.svg);mix-blend-mode:overlay;"},
+{id:"f2",cls:"d-glow",demo:"Glow",n:["發光","Glow"],tag:"light",z:["複製發光物所在圖層，高斯模糊 20-40","模式改為加亮（Add / Linear Dodge），再疊一層小半徑模糊加強核心"],e:["Duplicate the glowing layer, Gaussian blur 20-40","Set to Add / Linear Dodge, stack a smaller blur for a hot core"],css:"text-shadow:0 0 6px #ff6aa8,0 0 18px #ff6aa8,0 0 38px #7a2ff7;"},
+{id:"f3",cls:"d-chroma",demo:"Glitch",n:["色差故障","Chromatic Aberration"],tag:"glitch",z:["Procreate：調整 > 色差（Chromatic Aberration）","Photoshop：複製兩層，各自只保留 R 與 B 通道（進階混合），左右位移 3-6 px"],e:["Procreate: Adjustments > Chromatic Aberration","Photoshop: duplicate twice, keep only R and B channels (Advanced Blending), shift 3-6 px"],css:"text-shadow:-3px 0 #00e5ff,3px 0 #ff2e63;"},
+{id:"f4",cls:"d-half",demo:"Dots",n:["半調網點","Halftone"],tag:"texture",z:["Procreate：調整 > 半調（Halftone）","Photoshop：濾鏡 > 像素 > 彩色網屏，或轉灰階後影像 > 模式 > 點陣圖 > 半調網屏"],e:["Procreate: Adjustments > Halftone","Photoshop: Filter > Pixelate > Color Halftone, or Grayscale then Bitmap > Halftone Screen"],css:"background:radial-gradient(#e8412a 35%,transparent 38%) 0 0/9px 9px;"},
+{id:"f5",cls:"d-duo",demo:"Duotone",n:["雙色調／漸層對應","Duotone / Gradient Map"],tag:"color",z:["最上方新增漸層對應調整層，暗部與亮部各選一色","Procreate：調整 > 漸層對應；降低不透明度可保留原色"],e:["Add a Gradient Map adjustment on top, pick a shadow and a highlight color","Procreate: Adjustments > Gradient Map; lower opacity to keep original color"],css:"background:linear-gradient(135deg,#2b1b6b,#ff5e8a);"},
+{id:"f6",cls:"d-mult",demo:"×",n:["色彩增值疊色","Multiply Overlap"],tag:"color",z:["色塊各放一層，模式設為色彩增值（Multiply）","陰影不要用黑，改用主色偏紫或偏藍的色相"],e:["Put each color block on its own layer in Multiply","Do not shade with black; shift shadows toward purple or blue"],css:"background-blend-mode:multiply;mix-blend-mode:multiply;"},
+{id:"f7",cls:"d-stick",demo:"Hi!",n:["貼紙描邊","Sticker Outline"],tag:"outline",z:["選取主體輪廓，擴張 8-12 px，新圖層填白","底下再放一層偏移的模糊陰影（透明度 25%）"],e:["Select the subject, expand 8-12 px, fill white on a new layer","Add an offset blurred shadow underneath at 25% opacity"],css:"-webkit-text-stroke:7px #fff;paint-order:stroke fill;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25));"},
+{id:"f8",cls:"d-paper",demo:"Paper",n:["紙紋質感","Paper Texture"],tag:"texture",z:["把紙紋圖放在最上層，模式用色彩增值或覆蓋","不透明度 20-40%，並讓紙紋在整組作品使用同一張"],e:["Place a paper image on top in Multiply or Overlay","Opacity 20-40%, and reuse the same sheet across a series"],css:"background:url(noise.svg),#efe6d2;background-blend-mode:multiply;"},
+{id:"f9",cls:"d-rim",demo:"",n:["邊緣光","Rim Light"],tag:"light",z:["在主體上方新增剪裁圖層，模式用加亮或濾色","用互補色沿背光側邊緣畫細光，並讓暗部帶入環境色"],e:["Add a clipped layer above the subject in Add or Screen","Paint a thin light on the back edge in a complementary color"],css:"box-shadow:inset 7px 5px 0 -2px #ff9a62,inset -7px -5px 0 -2px #4f56ff;"},
+{id:"f10",cls:"d-riso",demo:"RISO",n:["錯位套色","Misregistration"],tag:"glitch",z:["每個專色單獨一層，模式為色彩增值","把其中一層位移 2-3 px，再加一點顆粒"],e:["One layer per spot color in Multiply","Offset one layer by 2-3 px and add a little grain"],css:"text-shadow:4px 3px 0 rgba(0,119,255,.65);"},
+{id:"f11",cls:"d-atm",demo:"",n:["大氣透視","Atmospheric Perspective"],tag:"color",z:["越遠的物件越亮、越淡、越偏藍","分 3-4 個深度層，各自加一層半透明淡色疊上去"],e:["Farther objects get lighter, softer and bluer","Split into 3-4 depth layers and veil each with a translucent tint"],css:"background:linear-gradient(to top,#1d2442,#3a4a8c,#8fa7e0,#dbe6ff);"},
+{id:"f12",cls:"d-motion",demo:"Go",n:["動態模糊","Motion Blur"],tag:"light",z:["Procreate：調整 > 動態模糊，向下滑動調整強度","Photoshop：濾鏡 > 模糊 > 動感模糊，角度對齊移動方向；主體前緣用遮色片還原清晰"],e:["Procreate: Adjustments > Motion Blur, slide to set strength","Photoshop: Filter > Blur > Motion Blur, match the direction; mask the leading edge back to sharp"],css:"filter:blur(2px);text-shadow:-16px 0 8px rgba(255,255,255,.35);"}
+];
+const FXTAGS=[["all","全部","All"],["texture","質感","Texture"],["light","光影","Light"],["color","色彩","Color"],["glitch","故障","Glitch"],["outline","輪廓","Outline"]];
+const FONTS=[
+{n:["書卷沉穩","Literary"],h:"'Noto Serif TC'",b:"'Noto Sans TC'",hn:"Noto Serif TC",bn:"Noto Sans TC",d:["書封、文化活動","Book covers, cultural events"]},
+{n:["日系柔和","Soft Japanese"],h:"'Shippori Mincho'",b:"'Zen Maru Gothic'",hn:"Shippori Mincho",bn:"Zen Maru Gothic",d:["繪本、生活風格","Picture books, lifestyle"]},
+{n:["雜誌感","Editorial"],h:"'DM Serif Display'",b:"'Noto Sans TC'",hn:"DM Serif Display",bn:"Noto Sans TC",d:["編輯插畫、海報","Editorial, posters"]},
+{n:["現代個性","Modern Quirky"],h:"'Bricolage Grotesque'",b:"'Noto Sans TC'",hn:"Bricolage Grotesque",bn:"Noto Sans TC",d:["品牌、社群視覺","Brands, social visuals"]},
+{n:["手寫加技術","Handwritten + Mono"],h:"'LXGW WenKai TC'",b:"'Space Mono'",hn:"LXGW WenKai TC",bn:"Space Mono",d:["手帳、獨立刊物","Planners, zines"]},
+{n:["像素復古","Pixel Retro"],h:"'DotGothic16'",b:"'Space Mono'",hn:"DotGothic16",bn:"Space Mono",d:["遊戲、像素作品","Games, pixel art"]}
+];
+const SIZES=[
+["Instagram 貼文 4:5","Instagram post 4:5","1080 × 1350","px"],["Instagram 限時動態","Instagram story","1080 × 1920","px"],
+["X / Twitter 橫幅","X / Twitter header","1500 × 500","px"],["YouTube 縮圖","YouTube thumbnail","1280 × 720","px"],
+["LINE 貼圖（最大）","LINE sticker (max)","370 × 320","px"],["LINE 表情貼","LINE emoji","180 × 180","px"],
+["Discord 表情","Discord emoji","128 × 128","px"],["A4 印刷 300 dpi","A4 print 300 dpi","2480 × 3508","px"],
+["A3 印刷 300 dpi","A3 print 300 dpi","3508 × 4961","px"],["明信片 100×148 mm，350 dpi","Postcard 100×148 mm, 350 dpi","1378 × 2039","px"],
+["名片 91×55 mm，300 dpi","Business card 91×55 mm, 300 dpi","1075 × 650","px"]
+];
+const PLAT=[
+["Pinterest","靈感圖板","Mood boards",q=>"https://www.pinterest.com/search/pins/?q="+encodeURIComponent(q)],
+["Behance","設計案例","Case studies",q=>"https://www.behance.net/search/projects?search="+encodeURIComponent(q)],
+["ArtStation","遊戲與概念藝術","Game and concept art",q=>"https://www.artstation.com/search?query="+encodeURIComponent(q)],
+["Dribbble","UI 與插畫","UI and illustration",q=>"https://dribbble.com/search/"+encodeURIComponent(q)],
+["Pixiv","日系插畫","Japanese illustration",q=>"https://www.pixiv.net/tags/"+encodeURIComponent(q)+"/illustrations"],
+["Unsplash","免費照片","Free photos",q=>"https://unsplash.com/s/photos/"+encodeURIComponent(q.trim().replace(/\s+/g,"-"))],
+["Pexels","免費照片與影片","Free photos and video",q=>"https://www.pexels.com/search/"+encodeURIComponent(q)+"/"],
+["Pixabay","免費圖庫","Free stock",q=>"https://pixabay.com/images/search/"+encodeURIComponent(q)+"/"],
+["Google Fonts","字體","Fonts",q=>"https://fonts.google.com/?query="+encodeURIComponent(q)]
+];
+const NOISE="url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>\")";
+const MATS=[
+{id:"m1",n:["紙紋底","Paper Grain"],css:"background:"+NOISE+",#efe6d2;background-blend-mode:multiply;"},
+{id:"m2",n:["顆粒漸層","Grainy Gradient"],css:"background:"+NOISE+",linear-gradient(135deg,#ff8a5c,#7a2ff7);background-blend-mode:overlay;"},
+{id:"m3",n:["水彩暈染","Watercolor Wash"],css:"background:radial-gradient(ellipse at 25% 35%,#f5c6d0,transparent 60%),radial-gradient(ellipse at 75% 65%,#b8d8e8,transparent 55%),#fbf4ec;"},
+{id:"m4",n:["半調網點","Halftone Dots"],css:"background:radial-gradient(#1d1b2f 30%,transparent 33%) 0 0/10px 10px,#fff6e0;"},
+{id:"m5",n:["方格網","Grid Paper"],css:"background:linear-gradient(#cfd6ea 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,#cfd6ea 1px,transparent 1px) 0 0/18px 18px,#f8f9ff;"},
+{id:"m6",n:["斜紋條","Diagonal Stripes"],css:"background:repeating-linear-gradient(45deg,#ffd400 0 12px,#1b1b1b 12px 24px);"},
+{id:"m7",n:["極光漸層","Aurora Mesh"],css:"background:radial-gradient(circle at 20% 25%,#7a2ff7,transparent 45%),radial-gradient(circle at 80% 30%,#00f0ff,transparent 45%),radial-gradient(circle at 50% 85%,#ff2e93,transparent 50%),#0b0c1e;"},
+{id:"m8",n:["放射光線","Sunburst"],css:"background:repeating-conic-gradient(from 0deg at 50% 100%,#e8a33d 0 8deg,#f4e4c1 8deg 16deg);"}
+];
+const TODO=[
+["瀏覽器擴充功能：在任何網站一鍵存入專案","Browser extension: save from any site into a project","next"],
+["Gemini 後端代理：公開營運前改由伺服器保管 key，不讓使用者自帶","Gemini backend proxy: keep the key server-side before public launch","server"],
+["把對話結果自動整理成配色與關鍵字，直接存入靈感板","Turn chat answers into palettes and keywords on the board automatically","next"],
+["依專案簡報自動推薦素材、配色與範例","Auto-recommend assets, palettes and references from the project brief","api"],
+["真實素材圖片串接（Unsplash、Pexels、Pixabay 需 API key）","Real image results from Unsplash, Pexels, Pixabay (needs API keys)","api"],
+["雲端同步與登入，跨裝置存取專案","Cloud sync and login for cross-device projects","server"],
+["範例庫擴充：獲獎作品資料庫與標註「為什麼好」","Expand the reference library with award-winning work and 'why it works' notes","data"],
+["匯出：Procreate 色票、ASE、PDF 提案簡報","Export: Procreate swatches, ASE, PDF pitch","next"],
+["把配色直接套到自己上傳的插圖預覽","Preview palettes on your own uploaded artwork","next"]
+];
+
+
+/* ---------- assets directory ---------- */
+const CATS=[["web","網頁","Web"],["video","剪輯","Video editing"],["illust","插畫","Illustration"],["ui","UI","UI"],["3d","3D","3D"],["pack","包裝","Packaging"],["graphic","平面設計","Graphic design"],["anim","動畫","Animation"]];
+const ATAGS=[["icon","Icon","Icons"],["material","材質球／貼圖","Materials"],["font","字體","Fonts"],["brush","筆刷","Brushes"],["photo","照片","Photos"],["vector","向量","Vectors"],["mockup","Mockup","Mockups"],["video","影片素材","Video clips"],["sound","音效音樂","Sound"],["model","3D 模型","3D models"],["template","範本","Templates"],["inspire","靈感案例","Inspiration"],["lottie","動態圖形","Motion graphics"]];
+const FREE={free:T=>T("免費","Free"),mix:T=>T("部分免費","Freemium")};
+const A=(n,dz,de,u,h,c,t,f)=>({n,d:[dz,de],u,h,c:c.split(" "),t:t.split(" "),f});
+const E=encodeURIComponent;
+const ALLC="web video illust ui 3d pack graphic anim";
+const ASSETS=[
+A("Pinterest","靈感圖板，什麼主題都有","Mood boards on any topic",q=>"https://www.pinterest.com/search/pins/?q="+E(q),"https://www.pinterest.com/",ALLC,"inspire","free"),
+A("Behance","設計案例與作品集","Design case studies",q=>"https://www.behance.net/search/projects?search="+E(q),"https://www.behance.net/","web illust ui 3d pack graphic anim","inspire","free"),
+A("Dribbble","UI 與插畫靈感","UI and illustration shots",q=>"https://dribbble.com/search/"+E(q),"https://dribbble.com/","web illust ui graphic anim","inspire","free"),
+A("ArtStation","遊戲與概念藝術","Game and concept art",q=>"https://www.artstation.com/search?query="+E(q),"https://www.artstation.com/","illust 3d anim","inspire","free"),
+A("Pixiv","日系插畫社群","Japanese illustration community",q=>"https://www.pixiv.net/tags/"+E(q)+"/illustrations","https://www.pixiv.net/","illust","inspire","free"),
+A("Awwwards","得獎網站案例","Award-winning websites",null,"https://www.awwwards.com/websites/","web ui anim","inspire","free"),
+A("Godly","高質感網站精選","Curated high-end websites",null,"https://godly.website/","web ui anim","inspire","free"),
+A("Land-book","落地頁設計庫","Landing page gallery",null,"https://land-book.com/","web ui graphic","inspire","free"),
+A("Packaging of the World","全球包裝設計案例","Packaging design from around the world",q=>"https://packagingoftheworld.com/?s="+E(q),"https://packagingoftheworld.com/","pack graphic","inspire","free"),
+A("Dieline","包裝與品牌設計","Packaging and branding",q=>"https://dieline.com/?s="+E(q),"https://dieline.com/","pack graphic","inspire","free"),
+A("Unsplash","免費高品質照片","Free high-quality photos",q=>"https://unsplash.com/s/photos/"+E(q.replace(/\s+/g,"-")),"https://unsplash.com/","web video pack graphic ui","photo","free"),
+A("Pexels","免費照片與影片","Free photos and video",q=>"https://www.pexels.com/search/"+E(q)+"/","https://www.pexels.com/","web video pack graphic anim","photo video","free"),
+A("Pixabay","圖片、向量、影片、音樂","Images, vectors, video, music",q=>"https://pixabay.com/images/search/"+E(q)+"/","https://pixabay.com/","web video illust pack graphic anim","photo vector video sound","free"),
+A("Freepik","向量、範本、Mockup","Vectors, templates, mockups",q=>"https://www.freepik.com/search?query="+E(q),"https://www.freepik.com/","web illust ui pack graphic anim","vector template mockup icon photo","mix"),
+A("Vecteezy","向量圖與插圖","Vector art and illustrations",q=>"https://www.vecteezy.com/free-vector/"+E(q),"https://www.vecteezy.com/","web illust pack graphic","vector","mix"),
+A("Flaticon","大量 icon 套組","Large icon packs",q=>"https://www.flaticon.com/search?word="+E(q),"https://www.flaticon.com/","web ui graphic anim","icon vector","mix"),
+A("The Noun Project","風格統一的 icon","Consistent icon sets",q=>"https://thenounproject.com/search/icons/?q="+E(q),"https://thenounproject.com/","web ui graphic","icon vector","mix"),
+A("SVG Repo","免費 SVG 向量與 icon","Free SVG vectors and icons",q=>"https://www.svgrepo.com/vectors/"+E(q.replace(/\s+/g,"-"))+"/","https://www.svgrepo.com/","web ui graphic illust","icon vector","free"),
+A("unDraw","可換色的開源插圖","Recolorable open illustrations",null,"https://undraw.co/illustrations","web ui illust","vector","free"),
+A("Storyset","可動畫化的插圖","Customizable animated illustrations",null,"https://storyset.com/","web ui illust anim","vector lottie","free"),
+A("Google Fonts","開源字體庫","Open-source fonts",q=>"https://fonts.google.com/?query="+E(q),"https://fonts.google.com/","web video illust ui pack graphic anim","font","free"),
+A("Fontshare","高品質免費字體","Quality free fonts",null,"https://www.fontshare.com/","web ui pack graphic video","font","free"),
+A("Poly Haven","CC0 材質、HDRI、3D 模型","CC0 textures, HDRIs, 3D models",q=>"https://polyhaven.com/all?s="+E(q),"https://polyhaven.com/","3d anim video graphic","material model","free"),
+A("ambientCG","CC0 PBR 材質球","CC0 PBR materials",q=>"https://ambientcg.com/list?q="+E(q),"https://ambientcg.com/","3d anim pack graphic","material","free"),
+A("Sketchfab","3D 模型搜尋與預覽","3D model search and preview",q=>"https://sketchfab.com/search?q="+E(q)+"&type=models","https://sketchfab.com/","3d anim pack","model","mix"),
+A("Brusheezy","筆刷、紋理與圖樣","Brushes, textures and patterns",q=>"https://www.brusheezy.com/search?q="+E(q),"https://www.brusheezy.com/","illust graphic","brush material","mix"),
+A("Mockup World","免費 Mockup","Free mockups",q=>"https://mockupworld.co/?s="+E(q),"https://mockupworld.co/","pack graphic web ui","mockup","free"),
+A("Unblast","Mockup 與設計資源","Mockups and design resources",q=>"https://unblast.com/?s="+E(q),"https://unblast.com/","pack graphic web ui","mockup template","free"),
+A("Figma Community","Figma 範本、icon、UI Kit","Figma templates, icons, UI kits",q=>"https://www.figma.com/community/search?resource_type=mixed&query="+E(q),"https://www.figma.com/community","web ui graphic","template icon mockup","free"),
+A("LottieFiles","Lottie 動態圖形","Lottie animations",q=>"https://lottiefiles.com/search?q="+E(q)+"&category=animations","https://lottiefiles.com/","web ui anim","lottie","mix"),
+A("Rive Community","互動動畫範例","Interactive animation files",null,"https://rive.app/community/","web ui anim","lottie template","free"),
+A("Coverr","免費影片素材","Free stock footage",q=>"https://coverr.co/s?q="+E(q),"https://coverr.co/","video web anim","video","free"),
+A("Mixkit","免費影片、音效與音樂","Free video, SFX and music",null,"https://mixkit.co/","video anim","video sound","free"),
+A("Freesound","音效資料庫（授權各異）","Sound effects (licenses vary)",q=>"https://freesound.org/search/?q="+E(q),"https://freesound.org/","video anim","sound","free")
+];
+let ACAT=[],ATAG=[],MINI={tab:"ask"},pip=null,CHAT=[],BUSY=false;
+const AIKEY="atelier-ai";
+let AI={key:"",model:"gemini-2.5-flash",search:true,brief:true};
+try{Object.assign(AI,JSON.parse(localStorage.getItem(AIKEY)||"{}"))}catch(e){}
+const saveAI=()=>{try{localStorage.setItem(AIKEY,JSON.stringify(AI))}catch(e){}};
+const toggle=(arr,v)=>{const i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1)};
+const docs=()=>[document,pip&&pip.document].filter(Boolean);
+
+/* ---------- project ops ---------- */
+function ensureProject(){let p=curProj();if(!p){p=newProject(T("未命名專案 ","Untitled project ")+(state.projects.length+1))}return p}
+function newProject(name){const p={id:uid(),name,usage:"",industry:"",audience:"",keywords:"",notes:"",rivals:"",trend:"",avoid:"",items:[]};state.projects.push(p);state.cur=p.id;save();return p}
+function addItem(type,data){const p=ensureProject();p.items.push({id:uid(),type,data});save();toast(T("已存入「","Saved to “")+p.name+T("」","”"));renderTop()}
+let tt;function toast(m){const ts=docs().map(d=>d.getElementById("toast")).filter(Boolean);ts.forEach(t=>{t.textContent=m;t.hidden=false});clearTimeout(tt);tt=setTimeout(()=>ts.forEach(t=>t.hidden=true),1700)}
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg||T("已複製","Copied"))}catch(e){toast(T("無法自動複製，請手動選取：","Copy blocked, select it manually: ")+txt.slice(0,40))}}
+const cssVars=c=>":root{\n"+c.map((h,i)=>"  --c"+(i+1)+": "+h+";").join("\n")+"\n}";
+function links(q){const s=q.trim();if(!s)return"";return'<div class="links">'+PLAT.map(p=>'<a href="'+esc(p[3](s))+'" target="_blank" rel="noopener"><b>'+p[0]+'</b><small>'+tr([p[1],p[2]])+' ↗</small></a>').join("")+"</div>"}
+
+/* ---------- views ---------- */
+const NAV=[["home","首頁","Home"],["colors","配色","Colors"],["materials","素材","Assets"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["ask","問 Gemini","Ask Gemini"],["project","專案","Projects"],["todo","待辦","Roadmap"]];
+function renderNav(){const r=route();document.getElementById("nav").innerHTML=NAV.map(n=>'<a href="#'+n[0]+'"'+(r===n[0]?' aria-current="page"':"")+">"+T(n[1],n[2])+"</a>").join("");
+  document.getElementById("foot").textContent=T("資料存在這個瀏覽器，換裝置不會同步。","Data lives in this browser and does not sync across devices.");
+  document.title=T("畫室資料庫","Atelier Library");document.documentElement.lang=state.lang==="zh"?"zh-Hant":"en"}
+function renderTop(){const o=state.projects.map(p=>'<option value="'+p.id+'"'+(p.id===state.cur?" selected":"")+">"+esc(p.name)+" ("+p.items.length+")</option>").join("");
+  document.getElementById("top").innerHTML='<label for="projsel">'+T("目前專案","Current project")+'</label><select id="projsel" data-bind="cur">'+(o||'<option value="">'+T("尚無專案","No project yet")+"</option>")+'</select><button class="btn" data-act="mini">'+T("迷你視窗","Mini window")+'</button><button class="btn" data-act="lang">'+(state.lang==="zh"?"EN":"中文")+"</button>"}
+function route(){const h=location.hash.slice(1);return NAV.some(n=>n[0]===h)?h:"home"}
+
+const V={};
+V.home=()=>{const p=curProj();return`
+<section class="hero"><h1>${T("把找資料的時間，還給畫畫。","Give the research time back to drawing.")}</h1>
+<p>${T("配色、素材、風格範例與特效技法放在同一處，找到的東西直接存進專案，不用再開一堆分頁。","Palettes, assets, style references and effect recipes in one place. Save what you find into a project instead of keeping twenty tabs open.")}</p>
+<div class="search"><input type="search" id="q1" placeholder="${T("輸入主題，例如：夜市 水彩 復古","Type a topic, e.g. night market watercolor retro")}" value="${esc(Q)}" aria-label="${T("搜尋主題","Search topic")}"><button class="btn pri" data-act="qsearch">${T("同時開啟各平台搜尋","Search every platform")}</button></div>
+${links(Q)}</section>
+<section class="sec"><h2>${T("開始工作","Start here")}</h2><div class="grid">
+<a class="tile" href="#colors"><b>${T("配色","Colors")}</b><span>${T("24 組精選配色，也能從色彩或圖片生成","24 curated palettes, plus generate from a color or image")}</span></a>
+<a class="tile" href="#materials"><b>${T("素材","Assets")}</b><span>${T("可直接複製的 CSS 材質，以及各素材平台的搜尋跳轉","Copy-ready CSS textures and search jumps to asset sites")}</span></a>
+<a class="tile" href="#styles"><b>${T("風格範例","Styles")}</b><span>${T("12 種插畫風格，附色板、技法與適用場合","12 illustration styles with palette, technique and use cases")}</span></a>
+<a class="tile" href="#lookup"><b>${T("速查","Lookup")}</b><span>${T("特效做法、字體搭配、畫布尺寸與 dpi 換算","Effect recipes, font pairs, canvas sizes and dpi math")}</span></a>
+<a class="tile" href="#project"><b>${T("專案","Projects")}</b><span>${p?T("繼續：","Continue: ")+esc(p.name):T("建立專案，把所有靈感收在一起","Create a project to hold everything together")}</span></a></div></section>`};
+
+V.colors=()=>{
+ const list=PALS.filter(p=>colorTag==="all"||p.t.includes(colorTag));
+ const g=G||{base:"#E8412A",kind:"analogous",c:genPalette("#E8412A","analogous")};G=g;
+ return`<h2>${T("配色","Colors")}</h2><p class="sub">${T("點色塊複製 HEX。可從單一顏色或參考圖片生成，再存進專案。","Click a swatch to copy its HEX. Generate from one color or a reference image, then save it to a project.")}</p>
+<div class="panel"><h3>${T("從顏色生成","Generate from a color")}</h3>
+<div class="search" style="align-items:center"><input type="color" id="gbase" value="${g.base}" aria-label="${T("基準色","Base color")}" style="width:54px;height:40px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--surface)">
+<select id="gkind" aria-label="${T("配色規則","Harmony")}">${Object.entries(harmonies).map(([k,v])=>`<option value="${k}"${k===g.kind?" selected":""}>${tr(v.n)}</option>`).join("")}</select></div>
+<div class="strip" style="margin-top:12px">${g.c.map(h=>sw(h)).join("")}</div>
+<div class="btns" style="margin-top:10px"><button class="btn sm" data-act="savegen">${T("存入專案","Save to project")}</button><button class="btn sm" data-act="copygen">${T("複製 CSS 變數","Copy CSS variables")}</button></div></div>
+<div class="panel"><h3>${T("從圖片取色","Extract from an image")}</h3><p class="sub">${T("圖片只在你的瀏覽器內處理，不會上傳。","The image is processed in your browser and never uploaded.")}</p>
+<div class="search"><input type="file" id="exfile" accept="image/*" aria-label="${T("選擇圖片","Choose image")}"></div>
+${EX?`<div class="strip" style="margin-top:12px">${EX.map(h=>sw(h)).join("")}</div><div class="btns" style="margin-top:10px"><button class="btn sm" data-act="saveex">${T("存入專案","Save to project")}</button></div>`:""}</div>
+<div class="chips" role="group" aria-label="${T("配色篩選","Palette filter")}">${TAGS.map(t=>`<button class="chip" data-act="ctag" data-v="${t[0]}" aria-pressed="${colorTag===t[0]}">${T(t[1],t[2])}</button>`).join("")}</div>
+<div class="grid">${list.map(p=>`<div class="card"><div class="strip">${p.c.map(h=>sw(h)).join("")}</div><div class="row"><b>${tr(p.n)}</b><div class="tags">${p.t.map(x=>`<span class="tag">${tr(TAGS.find(t=>t[0]===x).slice(1))}</span>`).join("")}</div></div><div class="btns"><button class="btn sm" data-act="savepal" data-i="${p.id}">${T("存入專案","Save")}</button><button class="btn sm" data-act="copypal" data-i="${p.id}">CSS</button><button class="btn sm" data-act="copyhex" data-i="${p.id}">HEX</button></div></div>`).join("")}</div>`};
+const sw=h=>`<button class="sw" style="background:${h};color:${fg(h)}" data-act="copy" data-v="${h}" aria-label="${T("複製","Copy")} ${h}"><span>${h}</span></button>`;
+
+function chipBtn(act,c,arr){return`<button class="chip" data-act="${act}" data-v="${c[0]}" aria-pressed="${arr.includes(c[0])}">${T(c[1],c[2])}</button>`}
+function assetsPanel(mini){
+ const q=Q.trim();
+ const list=ASSETS.filter(x=>(!ACAT.length||x.c.some(c=>ACAT.includes(c)))&&(!ATAG.length||x.t.some(t=>ATAG.includes(t))));
+ const card=x=>{const href=(q&&x.u)?x.u(q):x.h;const tagN=t=>tr(ATAGS.find(a=>a[0]===t).slice(1));
+  return`<a class="alink" href="${esc(href)}" target="_blank" rel="noopener"><div class="row"><b>${esc(x.n)}</b><span class="badge ${x.f}">${FREE[x.f](T)}</span></div><span class="d">${tr(x.d)}</span><div class="tags">${x.t.map(t=>`<span class="tag">${tagN(t)}</span>`).join("")}</div><small>${q&&x.u?T("帶入關鍵字開啟 ↗","Open with keyword ↗"):q?T("開啟網站（此站無法帶入關鍵字）↗","Open site (no keyword support) ↗"):T("開啟網站 ↗","Open site ↗")}</small></a>`};
+ return`<div class="panel"${mini?' style="margin-top:0"':""}><h3>${T("你現在要做什麼？","What are you working on?")}</h3>
+<div class="chips" style="margin-top:8px">${CATS.map(c=>chipBtn("ac",c,ACAT)).join("")}</div>
+<h3 style="margin-top:14px">${T("素材類型","Asset type")}</h3>
+<div class="chips" style="margin-top:8px">${ATAGS.map(c=>chipBtn("at",c,ATAG)).join("")}</div>
+<div class="search"><input type="search" id="q2" value="${esc(Q)}" placeholder="${T("關鍵字，例如：顆粒 紙紋 背景","Keyword, e.g. grain paper background")}" aria-label="${T("搜尋關鍵字","Search keyword")}"><button class="btn pri" data-act="qsearch2">${T("套用關鍵字","Apply keyword")}</button><button class="btn" data-act="aclear">${T("清除篩選","Clear filters")}</button></div>
+<p class="sub" style="margin-top:8px;font-size:13px">${T("不選＝顯示全部。分類與類型可複選，符合任一項就會列出。共 ","Nothing selected shows everything. Pick several and any match is listed. ")}${list.length}${T(" 個網站。授權請以各站說明為準。"," sites. Check each site's license.")}</p></div>
+<div class="alinks">${list.map(card).join("")||`<p class="sub">${T("沒有符合的網站，試著減少篩選。","No match. Try fewer filters.")}</p>`}</div>`}
+V.materials=()=>`<h2>${T("素材","Assets")}</h2><p class="sub">${T("先選目前的工作與素材類型，再輸入關鍵字，直接跳轉到合適的網站。","Pick what you are working on and the asset type, add a keyword, and jump straight to the right sites.")}</p>
+${assetsPanel(false)}
+<div class="sec"><h2>${T("可複製的 CSS 材質","Copy-ready CSS textures")}</h2><div class="grid">${MATS.map(m=>`<div class="card"><div class="mat" data-mat="${m.id}"></div><div class="row"><b>${tr(m.n)}</b></div><div class="btns"><button class="btn sm" data-act="savemat" data-i="${m.id}">${T("存入專案","Save")}</button><button class="btn sm" data-act="copymat" data-i="${m.id}">${T("複製 CSS","Copy CSS")}</button></div></div>`).join("")}</div></div>`;
+
+/* ---------- Gemini ---------- */
+function md(s){let h=esc(s);
+ h=h.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+ h=h.replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>");
+ h=h.replace(/#([0-9A-Fa-f]{6})\b/g,(m,x)=>`<button class="hxb" data-act="copy" data-v="#${x.toUpperCase()}"><i style="background:#${x}"></i>#${x.toUpperCase()}</button>`);
+ let out="",inl=false;
+ for(const l of h.split("\n")){const m=l.match(/^\s*[*-]\s+(.*)/),hd=l.match(/^#{1,4}\s+(.*)/);
+  if(m){if(!inl){out+="<ul>";inl=true}out+="<li>"+m[1]+"</li>"}
+  else{if(inl){out+="</ul>";inl=false}out+=hd?"<b>"+hd[1]+"</b><br>":(l.trim()?l+"<br>":"")}}
+ return out+(inl?"</ul>":"")}
+function chatHtml(){
+ if(!CHAT.length&&!BUSY)return`<p class="sub" style="font-size:13px">${T("問任何設計相關的問題，例如產業趨勢、競品、關鍵字或發想方向。專案簡報會自動帶入。","Ask anything design-related: industry trends, competitors, keywords or ideas. Your project brief is included automatically.")}</p>`;
+ return CHAT.map((m,i)=>m.r==="u"?`<div class="msg u">${esc(m.t)}</div>`:m.err?`<div class="msg a err">${esc(m.t)}</div>`:`<div class="msg a">${md(m.t)}${m.src&&m.src.length?`<div class="src">${T("來源","Sources")}：${m.src.slice(0,5).map(x=>`<a href="${esc(x.uri)}" target="_blank" rel="noopener">${esc(x.title||x.uri)}</a>`).join("")}</div>`:""}<div class="btns" style="margin-top:6px"><button class="btn sm" data-act="savemsg" data-i="${i}">${T("存入專案筆記","Save as note")}</button></div></div>`).join("")+(BUSY?`<div class="msg a">${T("思考中…","Thinking…")}</div>`:"")}
+function renderChat(){docs().forEach(d=>{const el=d.getElementById("chatlog");if(el){el.innerHTML=chatHtml();el.scrollTop=el.scrollHeight}})}
+function briefText(){const p=curProj();if(!p)return"";const u=USAGE.find(x=>x[0]===p.usage);
+ return[["專案",p.name],["類型",u&&u[0]?u[1]:""],["客戶產業",p.industry],["目標受眾",p.audience],["風格關鍵字",p.keywords],["備註",p.notes]].filter(x=>x[1]).map(x=>x[0]+"："+x[1]).join("\n")}
+function quickPrompts(){return[
+ T("這個產業近年的配色與視覺風格趨勢是什麼？請附幾組 HEX 色票。","What are recent color and visual style trends in this industry? Include a few HEX palettes."),
+ T("列出 5 個同類型的競品或參考作品，說明各自的視覺特色。","List 5 competitors or reference works of this type and describe their visual traits."),
+ T("給我 10 個可以拿去素材網站搜尋的英文關鍵字。","Give me 10 English keywords to search on asset sites."),
+ T("針對這個專案，給我 5 個不同的創意發想方向。","Give me 5 different creative directions for this project.")]}
+async function askGemini(text){
+ if(!AI.key){toast(T("請先在設定貼上 Gemini API key","Paste your Gemini API key in Settings first"));docs().forEach(d=>{const x=d.querySelector("details.set");if(x)x.open=true});return}
+ if(BUSY)return;
+ CHAT.push({r:"u",t:text});BUSY=true;renderChat();
+ const contents=CHAT.filter(m=>!m.err).map(m=>({role:m.r==="u"?"user":"model",parts:[{text:m.t}]}));
+ let sys=state.lang==="zh"?"你是協助數位插畫家與設計師的資料助理。請用繁體中文回答，簡潔、列點、具體可執行。提到配色時附上 HEX，引用資料請說明來源。":"You are a research assistant for digital illustrators and designers. Answer concisely with bullets and actionable detail. Give HEX codes for colors and cite sources.";
+ const bt=AI.brief?briefText():"";if(bt)sys+="\n\n目前專案簡報 / Current project brief:\n"+bt;
+ const body={systemInstruction:{parts:[{text:sys}]},contents};if(AI.search)body.tools=[{google_search:{}}];
+ const url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(AI.model||"gemini-2.5-flash")+":generateContent";
+ const call=async()=>{const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":AI.key},body:JSON.stringify(body)});return[r,await r.json().catch(()=>({}))]};
+ try{let[r,j]=await call();
+  if(!r.ok&&r.status===400&&body.tools){delete body.tools;[r,j]=await call()}
+  if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
+  const c=j.candidates&&j.candidates[0];
+  const txt=((c&&c.content&&c.content.parts)||[]).map(x=>x.text||"").join("")||T("（沒有回應內容）","(empty reply)");
+  const src=((c&&c.groundingMetadata&&c.groundingMetadata.groundingChunks)||[]).map(g=>g.web).filter(Boolean);
+  CHAT.push({r:"a",t:txt,src})}
+ catch(e){CHAT.push({r:"a",t:T("請求失敗：","Request failed: ")+String(e.message||e),err:true})}
+ BUSY=false;renderChat()}
+V.ask=mini=>`${mini?"":`<h2>${T("問 Gemini","Ask Gemini")}</h2><p class="sub">${T("直接在這裡查資料、問問題。會自動帶入目前專案的簡報，答案可一鍵存進靈感板。","Look things up and ask questions here. The current project brief is included, and answers can be saved to the board in one click.")}</p>`}
+<div class="quick">${["趨勢","競品","關鍵字","發想"].map((l,i)=>`<button class="btn sm" data-act="quick" data-i="${i}">${T(l,["Trends","Competitors","Keywords","Ideas"][i])}</button>`).join("")}</div>
+<div class="chatlog" id="chatlog" style="height:${mini?"calc(100vh - 400px)":"min(56vh,500px)"}">${chatHtml()}</div>
+<div class="askbar"><textarea id="askin" rows="2" placeholder="${T("輸入問題，Enter 送出，Shift+Enter 換行","Type a question. Enter to send, Shift+Enter for a new line")}" aria-label="${T("問題","Question")}"></textarea><button class="btn pri" data-act="send">${T("送出","Send")}</button></div>
+<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="clearchat">${T("清除對話","Clear chat")}</button></div>
+<details class="set"${AI.key?"":" open"}><summary>${T("設定（API key）","Settings (API key)")}</summary><div class="form">
+<div class="field wide"><label for="aikey">Gemini API key</label><input type="password" id="aikey" data-bind="ai.key" value="${esc(AI.key)}" autocomplete="off" spellcheck="false"></div>
+<div class="field"><label for="aimodel">${T("模型","Model")}</label><input type="text" id="aimodel" data-bind="ai.model" value="${esc(AI.model)}"></div>
+<div class="field"><label><input type="checkbox" data-bind="ai.search"${AI.search?" checked":""}> ${T("啟用 Google 搜尋佐證","Use Google Search grounding")}</label><label><input type="checkbox" data-bind="ai.brief"${AI.brief?" checked":""}> ${T("帶入專案簡報","Include project brief")}</label></div></div>
+<p class="sub" style="font-size:12px;margin-top:6px">${T("key 只存在這個瀏覽器，請求直接送到 Google，不經過其他伺服器。請勿在公用電腦儲存。","The key stays in this browser and requests go straight to Google. Do not save it on a shared computer.")}</p></details>`;
+
+/* ---------- mini window ---------- */
+function renderMini(){if(!pip)return;const r=pip.document.getElementById("miniroot");if(!r)return;const p=curProj();
+ r.innerHTML=`<div class="chips" style="margin:0"><button class="chip" data-act="mtab" data-v="ask" aria-pressed="${MINI.tab==="ask"}">Gemini</button><button class="chip" data-act="mtab" data-v="search" aria-pressed="${MINI.tab==="search"}">${T("素材搜尋","Asset search")}</button></div><div class="sub" style="font-size:12px">${T("專案：","Project: ")}${p?esc(p.name):T("尚無","none")}</div>${MINI.tab==="ask"?V.ask(true):assetsPanel(true)}`;
+ renderChat()}
+async function openMini(){
+ if(pip){try{pip.focus()}catch(e){}return}
+ if(!window.documentPictureInPicture){toast(T("此瀏覽器不支援迷你視窗，請用桌面版 Chrome 或 Edge","Mini window needs desktop Chrome or Edge"));return}
+ try{pip=await documentPictureInPicture.requestWindow({width:400,height:640})}catch(e){toast(T("無法開啟迷你視窗（需在已部署的網址使用）","Could not open the mini window (use the deployed site)"));return}
+ document.querySelectorAll('style,link[rel="stylesheet"]').forEach(n=>pip.document.head.appendChild(n.cloneNode(true)));
+ const th=document.documentElement.getAttribute("data-theme");if(th)pip.document.documentElement.setAttribute("data-theme",th);
+ pip.document.body.innerHTML='<div class="mini" id="miniroot"></div><div class="toast" id="toast" hidden></div>';
+ bind(pip.document);renderMini();
+ pip.addEventListener("pagehide",()=>{pip=null})}
+
+V.styles=()=>{const kinds=[["all","全部","All"]];
+ return`<h2>${T("風格範例","Styles")}</h2><p class="sub">${T("每種風格附色板、技法、為什麼有效，以及到各平台搜尋同風格作品的連結。縮圖為示意，不是實際作品。","Each style comes with a palette, technique, why it works, and links to find real work. Thumbnails are schematic, not actual artwork.")}</p>
+<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${STYLES.map(s=>`<div class="card"><div class="th ${s.cls}" style="${s.pal.map((c,i)=>"--c"+(i+1)+":"+c).join(";")}"><i></i></div>
+<div class="row"><h3>${tr(s.n)}</h3><div class="dots" style="gap:3px">${s.pal.map(c=>`<span class="dot" style="width:16px;height:16px;background:${c}"></span>`).join("")}</div></div>
+<p>${tr(s.d)}</p><p style="font-size:14px"><b>${T("技法","Technique")}：</b>${tr(s.tech)}</p><p style="font-size:14px"><b>${T("為什麼有效","Why it works")}：</b>${tr(s.why)}</p><p style="font-size:14px;color:var(--muted)">${T("適用","Good for")}：${tr(s.use)}</p>
+<div class="btns"><button class="btn sm" data-act="savestyle" data-i="${s.id}">${T("存入專案","Save")}</button><button class="btn sm" data-act="savepalstyle" data-i="${s.id}">${T("只存色板","Palette only")}</button>
+${["Pinterest","ArtStation","Behance","Pixiv"].map(n=>{const p=PLAT.find(x=>x[0]===n);return`<a class="btn sm" style="text-decoration:none" href="${esc(p[3](s.kw))}" target="_blank" rel="noopener">${n} ↗</a>`}).join("")}</div></div>`).join("")}</div>`};
+
+V.lookup=()=>{const tabs=[["fx","特效技法","Effects"],["font","字體搭配","Fonts"],["size","畫布尺寸","Canvas sizes"]];
+ let body="";
+ if(lookTab==="fx"){const l=FX.filter(f=>fxFilter==="all"||f.tag===fxFilter);
+  body=`<div class="chips">${FXTAGS.map(t=>`<button class="chip" data-act="ftag" data-v="${t[0]}" aria-pressed="${fxFilter===t[0]}">${T(t[1],t[2])}</button>`).join("")}</div>
+<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${l.map(f=>`<div class="card"><div class="demo ${f.cls}">${f.id==="f12"?`<span>${f.demo}</span>`:f.demo}</div><h3>${tr(f.n)}</h3><ul class="steps">${(state.lang==="zh"?f.z:f.e).map(x=>"<li>"+esc(x)+"</li>").join("")}</ul><pre>${esc(f.css)}</pre><div class="btns"><button class="btn sm" data-act="savefx" data-i="${f.id}">${T("存入專案","Save")}</button><button class="btn sm" data-act="copyfx" data-i="${f.id}">${T("複製 CSS","Copy CSS")}</button></div></div>`).join("")}</div>`}
+ if(lookTab==="font")body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${FONTS.map((f,i)=>`<div class="card"><div class="fontsample" style="font-family:${f.h},serif">${T("夜色漫遊","Night Wander")}</div><div style="font-family:${f.b},sans-serif">${T("內文範例：把靈感留在同一個專案裡，需要時再取用。","Body sample: keep inspiration in one project and pull it out when needed.")}</div><div class="row"><b>${tr(f.n)}</b><span class="tag">${tr(f.d)}</span></div><div style="font-size:13px;color:var(--muted)">${f.hn} + ${f.bn}</div><div class="btns"><button class="btn sm" data-act="savefont" data-i="${i}">${T("存入專案","Save")}</button></div></div>`).join("")}</div>`;
+ if(lookTab==="size")body=`<div class="panel"><h3>${T("毫米轉像素","mm to pixels")}</h3><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div class="field"><label for="mmw">${T("寬 (mm)","Width (mm)")}</label><input type="number" id="mmw" value="210" min="1"></div><div class="field"><label for="mmh">${T("高 (mm)","Height (mm)")}</label><input type="number" id="mmh" value="297" min="1"></div><div class="field"><label for="mmd">dpi</label><input type="number" id="mmd" value="300" min="72"></div><div class="field"><label>${T("結果","Result")}</label><b id="mmout" style="padding:8px 0"></b></div></div><p class="sub" style="margin-top:8px">${T("螢幕用 RGB；印刷檔建議 300 dpi，外加 3 mm 出血，並先向印刷廠確認色彩模式。","Use RGB for screens. For print use 300 dpi plus 3 mm bleed, and confirm the color mode with your printer.")}</p></div>
+<div class="panel scroll"><table><thead><tr><th>${T("用途","Use")}</th><th>${T("尺寸","Size")}</th></tr></thead><tbody>${SIZES.map(s=>`<tr><td>${tr([s[0],s[1]])}</td><td>${s[2]} ${s[3]}</td></tr>`).join("")}</tbody></table><p class="sub" style="margin-top:8px">${T("平台規格會更新，上傳前請以官方說明為準。","Platform specs change; check the official guide before uploading.")}</p></div>`;
+ return`<h2>${T("速查","Lookup")}</h2><p class="sub">${T("特效做法、字體搭配與畫布尺寸，需要時快速查，不用離開專案。","Effect recipes, font pairs and canvas sizes without leaving your project.")}</p>
+<div class="chips" role="tablist">${tabs.map(t=>`<button class="chip" role="tab" data-act="ltab" data-v="${t[0]}" aria-pressed="${lookTab===t[0]}">${T(t[1],t[2])}</button>`).join("")}</div>${body}`};
+
+const USAGE=[["","—","—"],["character","角色設計","Character design"],["cover","封面插畫","Cover art"],["poster","海報","Poster"],["merch","周邊／貼圖","Merch / stickers"],["avatar","頭像","Avatar"],["book","繪本","Picture book"],["concept","概念設計","Concept art"]];
+V.project=()=>{const p=curProj();
+ const head=`<h2>${T("專案","Projects")}</h2><p class="sub">${T("把一個案子需要的簡報、配色、風格與素材收在一起，一鍵匯出成文字。","Keep a job's brief, palettes, styles and assets together, then export it as text.")}</p>
+<div class="panel"><div class="search" style="margin-top:0"><input type="text" id="newname" placeholder="${T("新專案名稱","New project name")}" aria-label="${T("新專案名稱","New project name")}"><button class="btn pri" data-act="newproj">${T("建立專案","Create project")}</button></div></div>`;
+ if(!p)return head+`<p class="sub" style="margin-top:16px">${T("還沒有專案。建立後，在其他頁面按「存入專案」就會收進來。","No project yet. Once created, use Save on any page to collect items here.")}</p>`;
+ const f=(k,label,wide,area)=>`<div class="field${wide?" wide":""}"><label for="f_${k}">${label}</label>${area?`<textarea id="f_${k}" data-bind="p.${k}">${esc(p[k])}</textarea>`:`<input type="text" id="f_${k}" data-bind="p.${k}" value="${esc(p[k])}">`}</div>`;
+ const grp=(type,title,render)=>{const it=p.items.filter(i=>i.type===type);return it.length?`<div class="boardgrp"><h3>${title}<span class="pill">${it.length}</span></h3>${render(it)}</div>`:""};
+ const rm=i=>`<button class="btn sm" data-act="rm" data-i="${i.id}" aria-label="${T("移除","Remove")}">✕</button>`;
+ const kw=(p.keywords||"").split(/[,，、]/).map(s=>s.trim()).filter(Boolean).join(" ");
+ return head+`<div class="panel"><h3>${T("簡報","Brief")}</h3><div class="form">
+${f("name",T("專案名稱","Project name"))}
+<div class="field"><label for="f_usage">${T("類型","Type")}</label><select id="f_usage" data-bind="p.usage">${USAGE.map(u=>`<option value="${u[0]}"${p.usage===u[0]?" selected":""}>${T(u[1],u[2])}</option>`).join("")}</select></div>
+${f("industry",T("客戶產業","Client industry"))}${f("audience",T("目標受眾","Audience"))}
+${f("keywords",T("風格關鍵字（用逗號分隔）","Style keywords (comma separated)"),true)}
+${f("notes",T("備註","Notes"),true,true)}</div></div>
+<div class="panel"><h3>${T("產業分析範本","Industry analysis template")}</h3><p class="sub">${T("先用填寫的方式整理，之後可接 AI 自動產生。","Fill in by hand for now; AI generation can plug in later.")}</p><div class="form">
+${f("rivals",T("競品與參考對象","Competitors and references"),true,true)}${f("trend",T("色彩與風格趨勢觀察","Color and style trends"),true,true)}${f("avoid",T("要避免的做法","What to avoid"),true,true)}</div></div>
+${kw?`<div class="panel"><h3>${T("用關鍵字搜尋","Search by keywords")}</h3>${links(kw)}</div>`:""}
+<div class="panel"><div class="row" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>${T("靈感板","Board")} (${p.items.length})</h3><div class="btns"><button class="btn sm" data-act="exporttxt">${T("複製為文字","Copy as text")}</button><button class="btn sm" data-act="exportcss">${T("複製所有色票 CSS","Copy all palette CSS")}</button></div></div>
+${p.items.length?"":`<p class="sub">${T("空的。到配色、素材、風格範例或速查頁面按「存入專案」。","Empty. Use Save on the Colors, Assets, Styles or Lookup pages.")}</p>`}
+${grp("palette",T("配色","Palettes"),it=>`<div class="grid">${it.map(i=>`<div class="card"><div class="strip">${i.data.c.map(h=>sw(h)).join("")}</div><div class="row"><b>${esc(tr(i.data.n))}</b>${rm(i)}</div></div>`).join("")}</div>`)}
+${grp("style",T("風格","Styles"),it=>`<div class="grid">${it.map(i=>{const s=STYLES.find(x=>x.id===i.data.id);return s?`<div class="card"><div class="th ${s.cls}" style="${s.pal.map((c,k)=>"--c"+(k+1)+":"+c).join(";")}"><i></i></div><div class="row"><b>${tr(s.n)}</b>${rm(i)}</div></div>`:""}).join("")}</div>`)}
+${grp("material",T("素材","Assets"),it=>`<div class="grid">${it.map(i=>{const m=MATS.find(x=>x.id===i.data.id);return m?`<div class="card"><div class="mat" data-mat="${m.id}"></div><div class="row"><b>${tr(m.n)}</b>${rm(i)}</div></div>`:""}).join("")}</div>`)}
+${grp("fx",T("特效","Effects"),it=>`<div class="grid">${it.map(i=>{const x=FX.find(y=>y.id===i.data.id);return x?`<div class="card"><div class="row"><b>${tr(x.n)}</b>${rm(i)}</div><ul class="steps">${(state.lang==="zh"?x.z:x.e).map(s=>"<li>"+esc(s)+"</li>").join("")}</ul></div>`:""}).join("")}</div>`)}
+${grp("font",T("字體","Fonts"),it=>`<div class="grid">${it.map(i=>{const x=FONTS[i.data.i];return x?`<div class="card"><div class="fontsample" style="font-family:${x.h},serif">${T("夜色漫遊","Night Wander")}</div><div class="row"><span>${x.hn} + ${x.bn}</span>${rm(i)}</div></div>`:""}).join("")}</div>`)}
+${grp("note",T("筆記","Notes"),it=>it.map(i=>`<div class="card" style="margin-bottom:8px"><div class="row"><span style="white-space:pre-wrap">${esc(i.data.text)}</span>${rm(i)}</div></div>`).join(""))}
+<div class="field" style="margin-top:16px"><label for="notein">${T("新增筆記","Add a note")}</label><textarea id="notein"></textarea><div class="btns"><button class="btn sm" data-act="addnote">${T("加入靈感板","Add to board")}</button></div></div></div>
+<div class="panel"><h3>${T("備份與還原","Backup and restore")}</h3><p class="sub">${T("資料只存在這個瀏覽器。複製備份文字貼到別處保存，需要時貼回來還原。","Data lives only in this browser. Copy the backup text somewhere safe and paste it back to restore.")}</p>
+<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="backup">${T("複製備份","Copy backup")}</button></div>
+<div class="field" style="margin-top:10px"><label for="restore">${T("貼上備份後按還原","Paste a backup, then restore")}</label><textarea id="restore"></textarea><div class="btns"><button class="btn sm" data-act="restore">${T("還原","Restore")}</button></div></div></div>
+<div class="btns" style="margin-top:16px"><button class="btn" data-act="delproj">${confirmDel?T("再按一次確認刪除","Press again to delete"):T("刪除此專案","Delete this project")}</button></div>`};
+
+V.todo=()=>{const lab={next:["下一步","Next"],api:["需串 API","Needs API"],server:["需後端","Needs backend"],data:["需資料整理","Needs content"]};
+ return`<h2>${T("待辦與缺少的功能","Roadmap and missing features")}</h2><p class="sub">${T("第一階段只做純前端。以下功能需要 API、後端或更多資料，還沒有實作。","Phase one is front-end only. The items below need APIs, a backend or more content and are not built yet.")}</p>
+<ul class="todo" style="margin-top:14px;padding-left:20px">${TODO.map(t=>`<li>${T(t[0],t[1])}<span class="pill">${T(lab[t[2]][0],lab[t[2]][1])}</span></li>`).join("")}</ul>`};
+
+/* ---------- render ---------- */
+function render(){renderNav();renderTop();document.getElementById("view").innerHTML=V[route()]();
+  document.querySelectorAll("[data-mat]").forEach(el=>{const m=MATS.find(x=>x.id===el.dataset.mat);if(m)el.style.cssText=m.css});
+  const mm=document.getElementById("mmout");if(mm)calcMM(document);if(route()==="ask")renderChat();renderMini()}
+function calcMM(D){const w=+D.getElementById("mmw").value,h=+D.getElementById("mmh").value,d=+D.getElementById("mmd").value;
+  D.getElementById("mmout").textContent=(w>0&&h>0&&d>0)?Math.round(w/25.4*d)+" × "+Math.round(h/25.4*d)+" px":"—"}
+
+/* ---------- events ---------- */
+function bind(doc){
+doc.addEventListener("click",async ev=>{
+  const b=ev.target.closest("[data-act]");if(!b)return;const D=b.ownerDocument;const a=b.dataset.act,i=b.dataset.i,v=b.dataset.v;
+  const pal=id=>PALS.find(p=>p.id===id);
+  switch(a){
+   case"ac":toggle(ACAT,v);render();break;
+   case"at":toggle(ATAG,v);render();break;
+   case"aclear":ACAT.length=0;ATAG.length=0;render();break;
+   case"send":{const ta=D.getElementById("askin");const q=ta.value.trim();if(q){ta.value="";askGemini(q)}break}
+   case"quick":askGemini(quickPrompts()[+i]);break;
+   case"clearchat":CHAT=[];renderChat();break;
+   case"savemsg":addItem("note",{text:CHAT[+i].t});break;
+   case"mini":openMini();break;
+   case"mtab":MINI.tab=v;renderMini();break;
+   case"lang":state.lang=state.lang==="zh"?"en":"zh";save();render();break;
+   case"copy":copy(v);break;
+   case"qsearch":Q=D.getElementById("q1").value;render();break;
+   case"qsearch2":Q=D.getElementById("q2").value;render();break;
+   case"ctag":colorTag=v;render();break;
+   case"ftag":fxFilter=v;render();break;
+   case"ltab":lookTab=v;render();break;
+   case"savepal":{const p=pal(i);addItem("palette",{n:p.n,c:p.c});break}
+   case"copypal":copy(cssVars(pal(i).c),T("已複製 CSS 變數","CSS variables copied"));break;
+   case"copyhex":copy(pal(i).c.join(", "));break;
+   case"savegen":addItem("palette",{n:[T("生成配色 ","Generated ")+G.base,"Generated "+G.base],c:G.c});break;
+   case"copygen":copy(cssVars(G.c),T("已複製 CSS 變數","CSS variables copied"));break;
+   case"saveex":addItem("palette",{n:["圖片取色","From image"],c:EX});break;
+   case"savemat":addItem("material",{id:i});break;
+   case"copymat":copy(MATS.find(m=>m.id===i).css,T("已複製 CSS","CSS copied"));break;
+   case"savestyle":addItem("style",{id:i});break;
+   case"savepalstyle":{const s=STYLES.find(x=>x.id===i);addItem("palette",{n:s.n,c:s.pal});break}
+   case"savefx":addItem("fx",{id:i});break;
+   case"copyfx":copy(FX.find(f=>f.id===i).css,T("已複製 CSS","CSS copied"));break;
+   case"savefont":addItem("font",{i:+i});break;
+   case"newproj":{const n=D.getElementById("newname").value.trim()||T("未命名專案 ","Untitled project ")+(state.projects.length+1);newProject(n);render();break}
+   case"rm":{const p=curProj();p.items=p.items.filter(x=>x.id!==i);save();render();break}
+   case"addnote":{const t=D.getElementById("notein").value.trim();if(t){curProj().items.push({id:uid(),type:"note",data:{text:t}});save();render()}break}
+   case"delproj":if(!confirmDel){confirmDel=true;render()}else{state.projects=state.projects.filter(p=>p.id!==state.cur);state.cur=state.projects[0]?.id||null;confirmDel=false;save();render()}break;
+   case"backup":copy(JSON.stringify(state),T("已複製備份","Backup copied"));break;
+   case"restore":{try{const s=JSON.parse(D.getElementById("restore").value);if(!Array.isArray(s.projects))throw 0;state=s;save();render();toast(T("已還原","Restored"))}catch(e){toast(T("備份文字格式不正確","That backup text is not valid"))}break}
+   case"exporttxt":{const p=curProj();const L=[];L.push("# "+p.name);
+     [["usage",T("類型","Type")],["industry",T("產業","Industry")],["audience",T("受眾","Audience")],["keywords",T("關鍵字","Keywords")],["notes",T("備註","Notes")],["rivals",T("競品","Competitors")],["trend",T("趨勢","Trends")],["avoid",T("避免","Avoid")]].forEach(([k,l])=>{if(p[k])L.push(l+": "+p[k])});
+     p.items.forEach(it=>{if(it.type==="palette")L.push("- "+tr(it.data.n)+": "+it.data.c.join(" "));
+       else if(it.type==="style"){const s=STYLES.find(x=>x.id===it.data.id);if(s)L.push("- "+tr(s.n)+": "+tr(s.tech))}
+       else if(it.type==="material"){const m=MATS.find(x=>x.id===it.data.id);if(m)L.push("- "+tr(m.n)+": "+m.css)}
+       else if(it.type==="fx"){const f=FX.find(x=>x.id===it.data.id);if(f)L.push("- "+tr(f.n)+": "+(state.lang==="zh"?f.z:f.e).join(" / "))}
+       else if(it.type==="font"){const f=FONTS[it.data.i];if(f)L.push("- "+f.hn+" + "+f.bn)}
+       else if(it.type==="note")L.push("- "+it.data.text)});
+     copy(L.join("\n"),T("已複製專案文字","Project text copied"));break}
+   case"exportcss":{const c=curProj().items.filter(i=>i.type==="palette").map(i=>"/* "+tr(i.data.n)+" */\n"+cssVars(i.data.c)).join("\n\n");copy(c||"",c?T("已複製色票 CSS","Palette CSS copied"):T("專案內沒有色票","No palettes in this project"));break}
+  }
+});
+doc.addEventListener("input",ev=>{const t=ev.target;const D=t.ownerDocument;
+  if(t.id==="gbase"||t.id==="gkind"){const base=D.getElementById("gbase").value.toUpperCase(),kind=D.getElementById("gkind").value;G={base,kind,c:genPalette(base,kind)};
+    D.querySelector(".panel .strip").innerHTML=G.c.map(sw).join("");return}
+  if(t.id==="mmw"||t.id==="mmh"||t.id==="mmd")return calcMM(D);
+  const bind=t.dataset&&t.dataset.bind;if(!bind||t.type==="checkbox")return;if(bind.startsWith("ai.")){AI[bind.slice(3)]=t.value;saveAI();return}
+  if(bind.startsWith("p.")){const p=curProj();if(p){p[bind.slice(2)]=t.value;save();if(bind==="p.name")renderTop()}}
+});
+doc.addEventListener("change",ev=>{const t=ev.target;if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("ai.")){AI[t.dataset.bind.slice(3)]=t.type==="checkbox"?t.checked:t.value;saveAI();return}
+  if(t.dataset&&t.dataset.bind==="cur"){state.cur=t.value;confirmDel=false;save();render()}
+  if(t.id==="gkind"||t.id==="gbase"){/* handled by input */}
+  if(t.id==="exfile"&&t.files[0]){const u=URL.createObjectURL(t.files[0]);const im=new Image();im.onload=()=>{EX=extract(im);URL.revokeObjectURL(u);render()};im.onerror=()=>toast(T("無法讀取這張圖片","Could not read that image"));im.src=u}
+  if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("p.")){const p=curProj();if(p){p[t.dataset.bind.slice(2)]=t.value;save()}}
+});
+doc.addEventListener("keydown",ev=>{const D=ev.target.ownerDocument;if(ev.key==="Enter"&&ev.target.id==="askin"&&!ev.shiftKey&&!ev.isComposing){ev.preventDefault();D.querySelector('[data-act="send"]').click();return}if(ev.key==="Enter"&&!ev.isComposing){if(ev.target.id==="q1")D.querySelector('[data-act="qsearch"]').click();if(ev.target.id==="q2")D.querySelector('[data-act="qsearch2"]').click();if(ev.target.id==="newname")D.querySelector('[data-act="newproj"]').click()}});
+}
+bind(document);
+window.addEventListener("hashchange",()=>{confirmDel=false;render();window.scrollTo(0,0)});
+render();
+try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+</script>
+</body>
+</html>
