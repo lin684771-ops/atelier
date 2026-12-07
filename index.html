@@ -171,6 +171,31 @@ details.set summary{cursor:pointer;color:var(--muted);font-size:13px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .badge.free{background:#17402b;color:#8fe0b2}:root:not([data-theme="light"]) .badge.mix{background:#493a12;color:#f3d27a}}
 :root[data-theme="dark"] .badge.free{background:#17402b;color:#8fe0b2}
 :root[data-theme="dark"] .badge.mix{background:#493a12;color:#f3d27a}
+.alink .go{font-size:12px;color:var(--accent2);text-decoration:none}
+.aname{color:var(--ink);text-decoration:none}
+.aname:hover{text-decoration:underline}
+.btn.fav[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
+.card[draggable="true"]{cursor:grab}
+.card.dropt{outline:2px dashed var(--accent2)}
+.boardimg{width:100%;border-radius:8px;display:block;max-height:240px;object-fit:cover}
+canvas{max-width:100%}
+.pitch{max-width:860px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:32px;display:flex;flex-direction:column;gap:22px}
+.pitch h1{font-size:34px}
+.pitch h3{border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:10px}
+.pitch dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:8px 0 0;font-size:14px}
+.pitch dt{color:var(--muted)}.pitch dd{margin:0}
+.pstrip{display:flex;height:60px;border-radius:8px;overflow:hidden;margin-bottom:4px}
+.pstrip div{flex:1;display:flex;align-items:flex-end;padding:4px 6px;font:500 11px var(--f-body)}
+.pimgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.pimgs img{width:100%;border-radius:8px;display:block}
+.psec{break-inside:avoid}
+@media print{
+ :root:root:root{--bg:#fff;--surface:#fff;--ink:#111;--muted:#555;--line:#ddd;color-scheme:light}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .rail,.top,.noprint,.toast{display:none!important}
+ .app{display:block}.main{padding:0}
+ .pitch{border:0;padding:0;max-width:none}
+}
 @media (max-width:820px){
   .app{grid-template-columns:1fr}
   .rail{position:static;height:auto;flex-direction:row;align-items:center;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line);gap:10px;overflow-x:auto}
@@ -202,7 +227,9 @@ const KEY="atelier-v1";
 const initState=()=>({lang:"zh",cur:null,projects:[]});
 let state;
 try{state=JSON.parse(localStorage.getItem(KEY)||"null")||initState()}catch(e){state=initState()}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
+if(!Array.isArray(state.favs))state.favs=[];
+let saveWarned=false;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){if(!saveWarned){saveWarned=true;setTimeout(()=>toast(T("儲存空間不足，資料可能沒存到。請刪除圖片或先備份。","Storage is full and data may not be saved. Remove images or back up first.")),0)}}};
 const T=(z,e)=>state.lang==="zh"?z:e;
 const tr=a=>Array.isArray(a)?a[state.lang==="zh"?0:1]:a;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -340,8 +367,7 @@ const TODO=[
 ["真實素材圖片串接（Unsplash、Pexels、Pixabay 需 API key）","Real image results from Unsplash, Pexels, Pixabay (needs API keys)","api"],
 ["雲端同步與登入，跨裝置存取專案","Cloud sync and login for cross-device projects","server"],
 ["範例庫擴充：獲獎作品資料庫與標註「為什麼好」","Expand the reference library with award-winning work and 'why it works' notes","data"],
-["匯出：Procreate 色票、ASE、PDF 提案簡報","Export: Procreate swatches, ASE, PDF pitch","next"],
-["把配色直接套到自己上傳的插圖預覽","Preview palettes on your own uploaded artwork","next"]
+["Procreate 原生 .swatches 匯出（目前提供 ASE 與 PNG 色票圖，Procreate 可從相片建立色票）","Native Procreate .swatches export (ASE and PNG strips available now)","next"]
 ];
 
 
@@ -388,7 +414,7 @@ A("Coverr","免費影片素材","Free stock footage",q=>"https://coverr.co/s?q="
 A("Mixkit","免費影片、音效與音樂","Free video, SFX and music",null,"https://mixkit.co/","video anim","video sound","free"),
 A("Freesound","音效資料庫（授權各異）","Sound effects (licenses vary)",q=>"https://freesound.org/search/?q="+E(q),"https://freesound.org/","video anim","sound","free")
 ];
-let ACAT=[],ATAG=[],MINI={tab:"ask"},pip=null,CHAT=[],BUSY=false;
+let CFG="#1D1B2F",CBG="#F4E4C1",GMAMT=100,FAVONLY=false,DRAG=null,GMIMG=null,GMSEL="gen",ACAT=[],ATAG=[],MINI={tab:"ask"},pip=null,CHAT=[],BUSY=false;
 const AIKEY="atelier-ai";
 let AI={key:"",model:"gemini-2.5-flash",search:true,brief:true};
 try{Object.assign(AI,JSON.parse(localStorage.getItem(AIKEY)||"{}"))}catch(e){}
@@ -412,7 +438,7 @@ function renderNav(){const r=route();document.getElementById("nav").innerHTML=NA
   document.title=T("畫室資料庫","Atelier Library");document.documentElement.lang=state.lang==="zh"?"zh-Hant":"en"}
 function renderTop(){const o=state.projects.map(p=>'<option value="'+p.id+'"'+(p.id===state.cur?" selected":"")+">"+esc(p.name)+" ("+p.items.length+")</option>").join("");
   document.getElementById("top").innerHTML='<label for="projsel">'+T("目前專案","Current project")+'</label><select id="projsel" data-bind="cur">'+(o||'<option value="">'+T("尚無專案","No project yet")+"</option>")+'</select><button class="btn" data-act="mini">'+T("迷你視窗","Mini window")+'</button><button class="btn" data-act="lang">'+(state.lang==="zh"?"EN":"中文")+"</button>"}
-function route(){const h=location.hash.slice(1);return NAV.some(n=>n[0]===h)?h:"home"}
+function route(){const h=location.hash.slice(1);return(NAV.some(n=>n[0]===h)||h==="pitch")?h:"home"}
 
 const V={};
 V.home=()=>{const p=curProj();return`
@@ -435,25 +461,33 @@ V.colors=()=>{
 <div class="search" style="align-items:center"><input type="color" id="gbase" value="${g.base}" aria-label="${T("基準色","Base color")}" style="width:54px;height:40px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--surface)">
 <select id="gkind" aria-label="${T("配色規則","Harmony")}">${Object.entries(harmonies).map(([k,v])=>`<option value="${k}"${k===g.kind?" selected":""}>${tr(v.n)}</option>`).join("")}</select></div>
 <div class="strip" style="margin-top:12px">${g.c.map(h=>sw(h)).join("")}</div>
-<div class="btns" style="margin-top:10px"><button class="btn sm" data-act="savegen">${T("存入專案","Save to project")}</button><button class="btn sm" data-act="copygen">${T("複製 CSS 變數","Copy CSS variables")}</button></div></div>
+<div class="btns" style="margin-top:10px"><button class="btn sm" data-act="savegen">${T("存入專案","Save to project")}</button><button class="btn sm" data-act="copygen">${T("複製 CSS 變數","Copy CSS variables")}</button><button class="btn sm" data-act="ase" data-s="gen" data-n="generated">ASE</button><button class="btn sm" data-act="png" data-s="gen" data-n="generated">PNG</button></div></div>
 <div class="panel"><h3>${T("從圖片取色","Extract from an image")}</h3><p class="sub">${T("圖片只在你的瀏覽器內處理，不會上傳。","The image is processed in your browser and never uploaded.")}</p>
 <div class="search"><input type="file" id="exfile" accept="image/*" aria-label="${T("選擇圖片","Choose image")}"></div>
-${EX?`<div class="strip" style="margin-top:12px">${EX.map(h=>sw(h)).join("")}</div><div class="btns" style="margin-top:10px"><button class="btn sm" data-act="saveex">${T("存入專案","Save to project")}</button></div>`:""}</div>
+${EX?`<div class="strip" style="margin-top:12px">${EX.map(h=>sw(h)).join("")}</div><div class="btns" style="margin-top:10px"><button class="btn sm" data-act="saveex">${T("存入專案","Save to project")}</button><button class="btn sm" data-act="ase" data-s="ex" data-n="from-image">ASE</button><button class="btn sm" data-act="png" data-s="ex" data-n="from-image">PNG</button></div>`:""}</div>
+<div class="panel"><h3>${T("對比度檢查","Contrast checker")}</h3><p class="sub">${T("檢查文字與背景色的可讀性（WCAG）。","Check text readability against a background (WCAG).")}</p>
+<div class="search" style="align-items:center"><label for="cfg" style="font-size:13px;color:var(--muted)">${T("文字","Text")}</label><input type="color" id="cfg" value="${CFG}" style="width:54px;height:40px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><label for="cbg" style="font-size:13px;color:var(--muted)">${T("背景","Background")}</label><input type="color" id="cbg" value="${CBG}" style="width:54px;height:40px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"></div>
+<div id="cres" style="margin-top:12px">${contrastHtml(CFG,CBG)}</div></div>
+<div class="panel"><h3>${T("在我的圖片上預覽配色","Preview a palette on my artwork")}</h3><p class="sub">${T("以漸層對應把圖片的明暗換成配色，圖片只在瀏覽器內處理。","A gradient map swaps your image's tones for the palette. Processed in your browser only.")}</p>
+<div class="search"><input type="file" id="gmfile" accept="image/*" aria-label="${T("選擇圖片","Choose image")}"><select id="gmpal" aria-label="${T("配色","Palette")}"><option value="gen"${GMSEL==="gen"?" selected":""}>${T("生成配色","Generated palette")}</option>${EX?`<option value="ex"${GMSEL==="ex"?" selected":""}>${T("圖片取色","From image")}</option>`:""}${PALS.map(p=>`<option value="${p.id}"${GMSEL===p.id?" selected":""}>${tr(p.n)}</option>`).join("")}</select></div>
+<div class="field" style="margin-top:8px;max-width:320px"><label for="gmamt">${T("強度","Strength")}</label><input type="range" id="gmamt" min="0" max="100" value="${GMAMT}"></div>
+<canvas id="gmcv" style="margin-top:10px;border-radius:10px;display:${GMIMG?"block":"none"}"></canvas></div>
 <div class="chips" role="group" aria-label="${T("配色篩選","Palette filter")}">${TAGS.map(t=>`<button class="chip" data-act="ctag" data-v="${t[0]}" aria-pressed="${colorTag===t[0]}">${T(t[1],t[2])}</button>`).join("")}</div>
-<div class="grid">${list.map(p=>`<div class="card"><div class="strip">${p.c.map(h=>sw(h)).join("")}</div><div class="row"><b>${tr(p.n)}</b><div class="tags">${p.t.map(x=>`<span class="tag">${tr(TAGS.find(t=>t[0]===x).slice(1))}</span>`).join("")}</div></div><div class="btns"><button class="btn sm" data-act="savepal" data-i="${p.id}">${T("存入專案","Save")}</button><button class="btn sm" data-act="copypal" data-i="${p.id}">CSS</button><button class="btn sm" data-act="copyhex" data-i="${p.id}">HEX</button></div></div>`).join("")}</div>`};
+<div class="grid">${list.map(p=>`<div class="card"><div class="strip">${p.c.map(h=>sw(h)).join("")}</div><div class="row"><b>${tr(p.n)}</b><div class="tags">${p.t.map(x=>`<span class="tag">${tr(TAGS.find(t=>t[0]===x).slice(1))}</span>`).join("")}</div></div><div class="btns"><button class="btn sm" data-act="savepal" data-i="${p.id}">${T("存入專案","Save")}</button><button class="btn sm" data-act="copypal" data-i="${p.id}">CSS</button><button class="btn sm" data-act="copyhex" data-i="${p.id}">HEX</button><button class="btn sm" data-act="ase" data-s="pal" data-i="${p.id}" data-n="${p.id}">ASE</button><button class="btn sm" data-act="png" data-s="pal" data-i="${p.id}" data-n="${p.id}">PNG</button></div></div>`).join("")}</div>`};
 const sw=h=>`<button class="sw" style="background:${h};color:${fg(h)}" data-act="copy" data-v="${h}" aria-label="${T("複製","Copy")} ${h}"><span>${h}</span></button>`;
 
 function chipBtn(act,c,arr){return`<button class="chip" data-act="${act}" data-v="${c[0]}" aria-pressed="${arr.includes(c[0])}">${T(c[1],c[2])}</button>`}
 function assetsPanel(mini){
  const q=Q.trim();
- const list=ASSETS.filter(x=>(!ACAT.length||x.c.some(c=>ACAT.includes(c)))&&(!ATAG.length||x.t.some(t=>ATAG.includes(t))));
- const card=x=>{const href=(q&&x.u)?x.u(q):x.h;const tagN=t=>tr(ATAGS.find(a=>a[0]===t).slice(1));
-  return`<a class="alink" href="${esc(href)}" target="_blank" rel="noopener"><div class="row"><b>${esc(x.n)}</b><span class="badge ${x.f}">${FREE[x.f](T)}</span></div><span class="d">${tr(x.d)}</span><div class="tags">${x.t.map(t=>`<span class="tag">${tagN(t)}</span>`).join("")}</div><small>${q&&x.u?T("帶入關鍵字開啟 ↗","Open with keyword ↗"):q?T("開啟網站（此站無法帶入關鍵字）↗","Open site (no keyword support) ↗"):T("開啟網站 ↗","Open site ↗")}</small></a>`};
+ const list=ASSETS.filter(x=>(!ACAT.length||x.c.some(c=>ACAT.includes(c)))&&(!ATAG.length||x.t.some(t=>ATAG.includes(t)))&&(!FAVONLY||state.favs.includes(x.n))).sort((a,b)=>state.favs.includes(b.n)-state.favs.includes(a.n));
+ const card=x=>{const href=(q&&x.u)?x.u(q):x.h;const tagN=t=>tr(ATAGS.find(a=>a[0]===t).slice(1));const fav=state.favs.includes(x.n);
+  return`<div class="alink"><div class="row"><a class="aname" href="${esc(href)}" target="_blank" rel="noopener"><b>${esc(x.n)}</b></a><span class="badge ${x.f}">${FREE[x.f](T)}</span></div><span class="d">${tr(x.d)}</span><div class="tags">${x.t.map(t=>`<span class="tag">${tagN(t)}</span>`).join("")}</div><div class="row" style="margin-top:auto"><a class="go" href="${esc(href)}" target="_blank" rel="noopener">${q&&x.u?T("帶入關鍵字開啟 ↗","Open with keyword ↗"):q?T("開啟網站（不支援關鍵字）↗","Open site (no keyword) ↗"):T("開啟網站 ↗","Open site ↗")}</a><div class="btns"><button class="btn sm fav" data-act="fav" data-i="${esc(x.n)}" aria-pressed="${fav}" aria-label="${T("收藏","Favorite")}">${fav?"★":"☆"}</button><button class="btn sm" data-act="savesite" data-i="${esc(x.n)}" aria-label="${T("存入專案","Save to project")}">＋</button></div></div></div>`};
  return`<div class="panel"${mini?' style="margin-top:0"':""}><h3>${T("你現在要做什麼？","What are you working on?")}</h3>
 <div class="chips" style="margin-top:8px">${CATS.map(c=>chipBtn("ac",c,ACAT)).join("")}</div>
 <h3 style="margin-top:14px">${T("素材類型","Asset type")}</h3>
 <div class="chips" style="margin-top:8px">${ATAGS.map(c=>chipBtn("at",c,ATAG)).join("")}</div>
 <div class="search"><input type="search" id="q2" value="${esc(Q)}" placeholder="${T("關鍵字，例如：顆粒 紙紋 背景","Keyword, e.g. grain paper background")}" aria-label="${T("搜尋關鍵字","Search keyword")}"><button class="btn pri" data-act="qsearch2">${T("套用關鍵字","Apply keyword")}</button><button class="btn" data-act="aclear">${T("清除篩選","Clear filters")}</button></div>
+<div class="btns" style="margin-top:10px"><button class="chip" data-act="favonly" aria-pressed="${FAVONLY}">★ ${T("只看收藏","Favorites only")}</button><button class="btn sm" data-act="presel">${T("依專案類型預選分類","Preselect by project type")}</button><button class="btn sm" data-act="projkw">${T("帶入專案關鍵字","Use project keywords")}</button></div>
 <p class="sub" style="margin-top:8px;font-size:13px">${T("不選＝顯示全部。分類與類型可複選，符合任一項就會列出。共 ","Nothing selected shows everything. Pick several and any match is listed. ")}${list.length}${T(" 個網站。授權請以各站說明為準。"," sites. Check each site's license.")}</p></div>
 <div class="alinks">${list.map(card).join("")||`<p class="sub">${T("沒有符合的網站，試著減少篩選。","No match. Try fewer filters.")}</p>`}</div>`}
 V.materials=()=>`<h2>${T("素材","Assets")}</h2><p class="sub">${T("先選目前的工作與素材類型，再輸入關鍵字，直接跳轉到合適的網站。","Pick what you are working on and the asset type, add a keyword, and jump straight to the right sites.")}</p>
@@ -472,21 +506,21 @@ function md(s){let h=esc(s);
  return out+(inl?"</ul>":"")}
 function chatHtml(){
  if(!CHAT.length&&!BUSY)return`<p class="sub" style="font-size:13px">${T("問任何設計相關的問題，例如產業趨勢、競品、關鍵字或發想方向。專案簡報會自動帶入。","Ask anything design-related: industry trends, competitors, keywords or ideas. Your project brief is included automatically.")}</p>`;
- return CHAT.map((m,i)=>m.r==="u"?`<div class="msg u">${esc(m.t)}</div>`:m.err?`<div class="msg a err">${esc(m.t)}</div>`:`<div class="msg a">${md(m.t)}${m.src&&m.src.length?`<div class="src">${T("來源","Sources")}：${m.src.slice(0,5).map(x=>`<a href="${esc(x.uri)}" target="_blank" rel="noopener">${esc(x.title||x.uri)}</a>`).join("")}</div>`:""}<div class="btns" style="margin-top:6px"><button class="btn sm" data-act="savemsg" data-i="${i}">${T("存入專案筆記","Save as note")}</button></div></div>`).join("")+(BUSY?`<div class="msg a">${T("思考中…","Thinking…")}</div>`:"")}
+ return CHAT.map((m,i)=>m.r==="u"?`<div class="msg u">${esc(m.t)}</div>`:m.err?`<div class="msg a err">${esc(m.t)}</div>`:`<div class="msg a">${md(m.t)}${m.src&&m.src.length?`<div class="src">${T("來源","Sources")}：${m.src.slice(0,5).map(x=>`<a href="${esc(x.uri)}" target="_blank" rel="noopener">${esc(x.title||x.uri)}</a>`).join("")}</div>`:""}${msgActs(m,i)}</div>`).join("")+(BUSY?`<div class="msg a">${T("思考中…","Thinking…")}</div>`:"")}
 function renderChat(){docs().forEach(d=>{const el=d.getElementById("chatlog");if(el){el.innerHTML=chatHtml();el.scrollTop=el.scrollHeight}})}
 function briefText(){const p=curProj();if(!p)return"";const u=USAGE.find(x=>x[0]===p.usage);
  return[["專案",p.name],["類型",u&&u[0]?u[1]:""],["客戶產業",p.industry],["目標受眾",p.audience],["風格關鍵字",p.keywords],["備註",p.notes]].filter(x=>x[1]).map(x=>x[0]+"："+x[1]).join("\n")}
 function quickPrompts(){return[
- T("這個產業近年的配色與視覺風格趨勢是什麼？請附幾組 HEX 色票。","What are recent color and visual style trends in this industry? Include a few HEX palettes."),
+ T("這個產業近年的配色與視覺風格趨勢是什麼？請提供 2 到 3 組配色，每組列出 5 個 HEX。","What are recent color and visual style trends in this industry? Give 2-3 palettes with 5 HEX codes each."),
  T("列出 5 個同類型的競品或參考作品，說明各自的視覺特色。","List 5 competitors or reference works of this type and describe their visual traits."),
- T("給我 10 個可以拿去素材網站搜尋的英文關鍵字。","Give me 10 English keywords to search on asset sites."),
+ T("給我 10 個可以拿去素材網站搜尋的英文關鍵字，每個用粗體標出，例如 **grain texture**。","Give me 10 English keywords for asset sites, each in bold like **grain texture**."),
  T("針對這個專案，給我 5 個不同的創意發想方向。","Give me 5 different creative directions for this project.")]}
 async function askGemini(text){
  if(!AI.key){toast(T("請先在設定貼上 Gemini API key","Paste your Gemini API key in Settings first"));docs().forEach(d=>{const x=d.querySelector("details.set");if(x)x.open=true});return}
  if(BUSY)return;
  CHAT.push({r:"u",t:text});BUSY=true;renderChat();
  const contents=CHAT.filter(m=>!m.err).map(m=>({role:m.r==="u"?"user":"model",parts:[{text:m.t}]}));
- let sys=state.lang==="zh"?"你是協助數位插畫家與設計師的資料助理。請用繁體中文回答，簡潔、列點、具體可執行。提到配色時附上 HEX，引用資料請說明來源。":"You are a research assistant for digital illustrators and designers. Answer concisely with bullets and actionable detail. Give HEX codes for colors and cite sources.";
+ let sys=state.lang==="zh"?"你是協助數位插畫家與設計師的資料助理。請用繁體中文回答，簡潔、列點、具體可執行。提到配色時附上 HEX，引用資料請說明來源。列出關鍵字時請用粗體（**）標示。":"You are a research assistant for digital illustrators and designers. Answer concisely with bullets and actionable detail. Give HEX codes for colors and cite sources. Put keywords in bold (**).";
  const bt=AI.brief?briefText():"";if(bt)sys+="\n\n目前專案簡報 / Current project brief:\n"+bt;
  const body={systemInstruction:{parts:[{text:sys}]},contents};if(AI.search)body.tools=[{google_search:{}}];
  const url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(AI.model||"gemini-2.5-flash")+":generateContent";
@@ -512,8 +546,20 @@ V.ask=mini=>`${mini?"":`<h2>${T("問 Gemini","Ask Gemini")}</h2><p class="sub">$
 <p class="sub" style="font-size:12px;margin-top:6px">${T("key 只存在這個瀏覽器，請求直接送到 Google，不經過其他伺服器。請勿在公用電腦儲存。","The key stays in this browser and requests go straight to Google. Do not save it on a shared computer.")}</p></details>`;
 
 /* ---------- mini window ---------- */
+function miniBoard(){const p=curProj();if(!p)return`<p class="sub">${T("尚無專案，先到專案頁建立。","No project yet. Create one on the Projects page.")}</p>`;
+ const kws=(p.keywords||"").split(/[,，、]/).map(x=>x.trim()).filter(Boolean);
+ const pal=p.items.filter(i=>i.type==="palette"),sites=p.items.filter(i=>i.type==="site"),notes=p.items.filter(i=>i.type==="note");
+ const html=(kws.length?`<div class="tags">${kws.map(k=>`<span class="tag">${esc(k)}</span>`).join("")}</div>`:"")
+ +pal.map(i=>`<div class="card"><div class="strip" style="height:54px">${i.data.c.map(h=>sw(h)).join("")}</div><b style="font-size:13px">${esc(tr(i.data.n))}</b></div>`).join("")
+ +(sites.length?`<div class="card">${sites.map(i=>`<a href="${esc(i.data.url)}" target="_blank" rel="noopener">${esc(i.data.n)} ↗</a>`).join("")}</div>`:"")
+ +notes.map(i=>`<div class="card"><span style="white-space:pre-wrap;font-size:13px">${esc(i.data.text)}</span></div>`).join("");
+ return html||`<p class="sub">${T("靈感板是空的。","The board is empty.")}</p>`}
+function miniColors(){const list=PALS.filter(p=>colorTag==="all"||p.t.includes(colorTag));
+ return`<div class="chips" style="margin:0">${TAGS.map(t=>`<button class="chip" data-act="ctag" data-v="${t[0]}" aria-pressed="${colorTag===t[0]}">${T(t[1],t[2])}</button>`).join("")}</div>`+list.map(p=>`<div class="card"><div class="strip" style="height:54px">${p.c.map(h=>sw(h)).join("")}</div><div class="row"><b style="font-size:13px">${tr(p.n)}</b><button class="btn sm" data-act="savepal" data-i="${p.id}">${T("存入","Save")}</button></div></div>`).join("")}
 function renderMini(){if(!pip)return;const r=pip.document.getElementById("miniroot");if(!r)return;const p=curProj();
- r.innerHTML=`<div class="chips" style="margin:0"><button class="chip" data-act="mtab" data-v="ask" aria-pressed="${MINI.tab==="ask"}">Gemini</button><button class="chip" data-act="mtab" data-v="search" aria-pressed="${MINI.tab==="search"}">${T("素材搜尋","Asset search")}</button></div><div class="sub" style="font-size:12px">${T("專案：","Project: ")}${p?esc(p.name):T("尚無","none")}</div>${MINI.tab==="ask"?V.ask(true):assetsPanel(true)}`;
+ const tabs=[["ask","Gemini","Gemini"],["search","素材搜尋","Assets"],["board","靈感板","Board"],["colors","配色","Colors"]];
+ const body=MINI.tab==="ask"?V.ask(true):MINI.tab==="search"?assetsPanel(true):MINI.tab==="board"?miniBoard():miniColors();
+ r.innerHTML=`<div class="chips" style="margin:0">${tabs.map(t=>`<button class="chip" data-act="mtab" data-v="${t[0]}" aria-pressed="${MINI.tab===t[0]}">${T(t[1],t[2])}</button>`).join("")}</div><div class="sub" style="font-size:12px">${T("專案：","Project: ")}${p?esc(p.name):T("尚無","none")}</div>${body}`;
  renderChat()}
 async function openMini(){
  if(pip){try{pip.focus()}catch(e){}return}
@@ -551,7 +597,7 @@ V.project=()=>{const p=curProj();
  if(!p)return head+`<p class="sub" style="margin-top:16px">${T("還沒有專案。建立後，在其他頁面按「存入專案」就會收進來。","No project yet. Once created, use Save on any page to collect items here.")}</p>`;
  const f=(k,label,wide,area)=>`<div class="field${wide?" wide":""}"><label for="f_${k}">${label}</label>${area?`<textarea id="f_${k}" data-bind="p.${k}">${esc(p[k])}</textarea>`:`<input type="text" id="f_${k}" data-bind="p.${k}" value="${esc(p[k])}">`}</div>`;
  const grp=(type,title,render)=>{const it=p.items.filter(i=>i.type===type);return it.length?`<div class="boardgrp"><h3>${title}<span class="pill">${it.length}</span></h3>${render(it)}</div>`:""};
- const rm=i=>`<button class="btn sm" data-act="rm" data-i="${i.id}" aria-label="${T("移除","Remove")}">✕</button>`;
+ const rm=i=>`<span class="btns"><button class="btn sm" data-act="mv" data-i="${i.id}" data-v="-1" aria-label="${T("上移","Move up")}">↑</button><button class="btn sm" data-act="mv" data-i="${i.id}" data-v="1" aria-label="${T("下移","Move down")}">↓</button><button class="btn sm" data-act="rm" data-i="${i.id}" aria-label="${T("移除","Remove")}">✕</button></span>`;
  const kw=(p.keywords||"").split(/[,，、]/).map(s=>s.trim()).filter(Boolean).join(" ");
  return head+`<div class="panel"><h3>${T("簡報","Brief")}</h3><div class="form">
 ${f("name",T("專案名稱","Project name"))}
@@ -562,19 +608,41 @@ ${f("notes",T("備註","Notes"),true,true)}</div></div>
 <div class="panel"><h3>${T("產業分析範本","Industry analysis template")}</h3><p class="sub">${T("先用填寫的方式整理，之後可接 AI 自動產生。","Fill in by hand for now; AI generation can plug in later.")}</p><div class="form">
 ${f("rivals",T("競品與參考對象","Competitors and references"),true,true)}${f("trend",T("色彩與風格趨勢觀察","Color and style trends"),true,true)}${f("avoid",T("要避免的做法","What to avoid"),true,true)}</div></div>
 ${kw?`<div class="panel"><h3>${T("用關鍵字搜尋","Search by keywords")}</h3>${links(kw)}</div>`:""}
-<div class="panel"><div class="row" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>${T("靈感板","Board")} (${p.items.length})</h3><div class="btns"><button class="btn sm" data-act="exporttxt">${T("複製為文字","Copy as text")}</button><button class="btn sm" data-act="exportcss">${T("複製所有色票 CSS","Copy all palette CSS")}</button></div></div>
+<div class="panel"><div class="row" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>${T("靈感板","Board")} (${p.items.length})</h3><div class="btns"><a class="btn sm" style="text-decoration:none" href="#pitch">${T("產生提案頁","Pitch page")}</a><button class="btn sm" data-act="asepro">${T("匯出全部色票 ASE","Export all swatches (ASE)")}</button><button class="btn sm" data-act="exporttxt">${T("複製為文字","Copy as text")}</button><button class="btn sm" data-act="exportcss">${T("複製所有色票 CSS","Copy all palette CSS")}</button></div></div>
 ${p.items.length?"":`<p class="sub">${T("空的。到配色、素材、風格範例或速查頁面按「存入專案」。","Empty. Use Save on the Colors, Assets, Styles or Lookup pages.")}</p>`}
+${grp("image",T("圖片","Images"),it=>`<div class="grid">${it.map(i=>`<div class="card"><img class="boardimg" draggable="false" src="${i.data.src}" alt="${esc(i.data.name)}"><div class="row"><span style="font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(i.data.name)}</span>${rm(i)}</div><div class="btns"><button class="btn sm" data-act="imgpal" data-i="${i.id}">${T("取色","Get palette")}</button><button class="btn sm" data-act="imggm" data-i="${i.id}">${T("套配色預覽","Preview palette")}</button></div></div>`).join("")}</div>`)}
 ${grp("palette",T("配色","Palettes"),it=>`<div class="grid">${it.map(i=>`<div class="card"><div class="strip">${i.data.c.map(h=>sw(h)).join("")}</div><div class="row"><b>${esc(tr(i.data.n))}</b>${rm(i)}</div></div>`).join("")}</div>`)}
 ${grp("style",T("風格","Styles"),it=>`<div class="grid">${it.map(i=>{const s=STYLES.find(x=>x.id===i.data.id);return s?`<div class="card"><div class="th ${s.cls}" style="${s.pal.map((c,k)=>"--c"+(k+1)+":"+c).join(";")}"><i></i></div><div class="row"><b>${tr(s.n)}</b>${rm(i)}</div></div>`:""}).join("")}</div>`)}
 ${grp("material",T("素材","Assets"),it=>`<div class="grid">${it.map(i=>{const m=MATS.find(x=>x.id===i.data.id);return m?`<div class="card"><div class="mat" data-mat="${m.id}"></div><div class="row"><b>${tr(m.n)}</b>${rm(i)}</div></div>`:""}).join("")}</div>`)}
 ${grp("fx",T("特效","Effects"),it=>`<div class="grid">${it.map(i=>{const x=FX.find(y=>y.id===i.data.id);return x?`<div class="card"><div class="row"><b>${tr(x.n)}</b>${rm(i)}</div><ul class="steps">${(state.lang==="zh"?x.z:x.e).map(s=>"<li>"+esc(s)+"</li>").join("")}</ul></div>`:""}).join("")}</div>`)}
 ${grp("font",T("字體","Fonts"),it=>`<div class="grid">${it.map(i=>{const x=FONTS[i.data.i];return x?`<div class="card"><div class="fontsample" style="font-family:${x.h},serif">${T("夜色漫遊","Night Wander")}</div><div class="row"><span>${x.hn} + ${x.bn}</span>${rm(i)}</div></div>`:""}).join("")}</div>`)}
+${grp("site",T("網站","Sites"),it=>it.map(i=>`<div class="card" style="margin-bottom:8px"><div class="row"><a href="${esc(i.data.url)}" target="_blank" rel="noopener">${esc(i.data.n)} ↗</a>${rm(i)}</div></div>`).join(""))}
 ${grp("note",T("筆記","Notes"),it=>it.map(i=>`<div class="card" style="margin-bottom:8px"><div class="row"><span style="white-space:pre-wrap">${esc(i.data.text)}</span>${rm(i)}</div></div>`).join(""))}
+<div class="field" style="margin-top:16px"><label for="boardimg">${T("加入圖片（縮圖存在本機，可取色與預覽配色）","Add images (thumbnails stay local; use them for palettes and previews)")}</label><input type="file" id="boardimg" accept="image/*" multiple></div>
 <div class="field" style="margin-top:16px"><label for="notein">${T("新增筆記","Add a note")}</label><textarea id="notein"></textarea><div class="btns"><button class="btn sm" data-act="addnote">${T("加入靈感板","Add to board")}</button></div></div></div>
 <div class="panel"><h3>${T("備份與還原","Backup and restore")}</h3><p class="sub">${T("資料只存在這個瀏覽器。複製備份文字貼到別處保存，需要時貼回來還原。","Data lives only in this browser. Copy the backup text somewhere safe and paste it back to restore.")}</p>
 <div class="btns" style="margin-top:8px"><button class="btn sm" data-act="backup">${T("複製備份","Copy backup")}</button></div>
 <div class="field" style="margin-top:10px"><label for="restore">${T("貼上備份後按還原","Paste a backup, then restore")}</label><textarea id="restore"></textarea><div class="btns"><button class="btn sm" data-act="restore">${T("還原","Restore")}</button></div></div></div>
 <div class="btns" style="margin-top:16px"><button class="btn" data-act="delproj">${confirmDel?T("再按一次確認刪除","Press again to delete"):T("刪除此專案","Delete this project")}</button></div>`};
+
+V.pitch=()=>{const p=curProj();if(!p)return`<p class="sub">${T("請先建立專案。","Create a project first.")}</p>`;
+ const it=t=>p.items.filter(i=>i.type===t);const u=USAGE.find(x=>x[0]===p.usage);
+ const kws=(p.keywords||"").split(/[,，、]/).map(x=>x.trim()).filter(Boolean);
+ const sec=(title,body)=>body?`<section class="psec"><h3>${title}</h3>${body}</section>`:"";
+ const para=(t,v)=>v?sec(t,`<p style="white-space:pre-wrap">${esc(v)}</p>`):"";
+ const dl=[[T("類型","Type"),u&&u[0]?T(u[1],u[2]):""],[T("客戶產業","Industry"),p.industry],[T("目標受眾","Audience"),p.audience]].filter(x=>x[1]);
+ return`<div class="noprint btns" style="margin-bottom:14px"><a class="btn" style="text-decoration:none" href="#project">← ${T("回到專案","Back to project")}</a><button class="btn pri" data-act="print">${T("列印／存成 PDF","Print / Save as PDF")}</button></div>
+<article class="pitch"><header><small style="color:var(--muted)">${T("專案提案","Project pitch")}</small><h1>${esc(p.name)}</h1>${dl.length?`<dl>${dl.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl>`:""}</header>
+${sec(T("風格關鍵字","Style keywords"),kws.length?`<div class="tags">${kws.map(k=>`<span class="tag" style="font-size:13px">${esc(k)}</span>`).join("")}</div>`:"")}
+${para(T("備註","Notes"),p.notes)}
+${sec(T("配色","Palettes"),it("palette").map(i=>`<div class="psec"><div class="pstrip">${i.data.c.map(h=>`<div style="background:${h};color:${fg(h)}">${h}</div>`).join("")}</div><small>${esc(tr(i.data.n))}</small></div>`).join(""))}
+${sec(T("風格方向","Style direction"),it("style").map(i=>{const x=STYLES.find(y=>y.id===i.data.id);return x?`<p><b>${tr(x.n)}</b>：${tr(x.d)} ${tr(x.tech)}</p>`:""}).join(""))}
+${sec(T("參考圖片","Reference images"),it("image").length?`<div class="pimgs">${it("image").map(i=>`<img src="${i.data.src}" alt="${esc(i.data.name)}">`).join("")}</div>`:"")}
+${sec(T("字體","Fonts"),it("font").map(i=>{const x=FONTS[i.data.i];return x?`<p style="font-family:${x.h},serif;font-size:22px">${T("夜色漫遊","Night Wander")} <small style="font-family:var(--f-body);font-size:12px;color:var(--muted)">${x.hn} + ${x.bn}</small></p>`:""}).join(""))}
+${para(T("競品與參考對象","Competitors and references"),p.rivals)}${para(T("色彩與風格趨勢","Trends"),p.trend)}${para(T("要避免的做法","What to avoid"),p.avoid)}
+${sec(T("筆記","Notes"),it("note").map(i=>`<p style="white-space:pre-wrap">${esc(i.data.text)}</p>`).join(""))}
+${sec(T("參考網站","Reference sites"),it("site").map(i=>`<p><a href="${esc(i.data.url)}">${esc(i.data.n)}</a></p>`).join(""))}
+</article>`};
 
 V.todo=()=>{const lab={next:["下一步","Next"],api:["需串 API","Needs API"],server:["需後端","Needs backend"],data:["需資料整理","Needs content"]};
  return`<h2>${T("待辦與缺少的功能","Roadmap and missing features")}</h2><p class="sub">${T("第一階段只做純前端。以下功能需要 API、後端或更多資料，還沒有實作。","Phase one is front-end only. The items below need APIs, a backend or more content and are not built yet.")}</p>
@@ -583,9 +651,37 @@ V.todo=()=>{const lab={next:["下一步","Next"],api:["需串 API","Needs API"],
 /* ---------- render ---------- */
 function render(){renderNav();renderTop();document.getElementById("view").innerHTML=V[route()]();
   document.querySelectorAll("[data-mat]").forEach(el=>{const m=MATS.find(x=>x.id===el.dataset.mat);if(m)el.style.cssText=m.css});
-  const mm=document.getElementById("mmout");if(mm)calcMM(document);if(route()==="ask")renderChat();renderMini()}
+  const mm=document.getElementById("mmout");if(mm)calcMM(document);if(route()==="ask")renderChat();if(route()==="project")decorateBoard(document.getElementById("view"));drawGM(document);renderMini()}
 function calcMM(D){const w=+D.getElementById("mmw").value,h=+D.getElementById("mmh").value,d=+D.getElementById("mmd").value;
   D.getElementById("mmout").textContent=(w>0&&h>0&&d>0)?Math.round(w/25.4*d)+" × "+Math.round(h/25.4*d)+" px":"—"}
+
+/* ---------- helpers: files, export, contrast, gradient map ---------- */
+const USEMAP={character:["illust"],cover:["illust","graphic"],poster:["graphic","illust"],merch:["illust","graphic","pack"],avatar:["illust"],book:["illust"],concept:["illust","3d"]};
+const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const ratio=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+function contrastHtml(f,b){const r=ratio(f,b);const ok=v=>`<span class="badge ${v?"free":"mix"}">${v?T("通過","Pass"):T("未通過","Fail")}</span>`;
+ return`<div class="demo" style="background:${b};color:${f};font-size:20px">${T("設計樣本 Aa 123","Sample text Aa 123")}</div><p style="margin-top:8px"><b style="font-size:22px">${r.toFixed(2)} : 1</b></p><div class="btns" style="margin-top:6px"><span>AA ${T("一般文字","normal")} ${ok(r>=4.5)}</span><span>AA ${T("大字","large")} ${ok(r>=3)}</span><span>AAA ${T("一般文字","normal")} ${ok(r>=7)}</span></div>`}
+function loadImgFile(file){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(file)})}
+async function fileToThumb(file,max=640){const im=await loadImgFile(file);const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement("canvas");c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.82)}
+function dl(name,blob){try{const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast(T("已下載 ","Downloaded ")+name)}catch(e){toast(T("此環境無法下載，請在已部署的網站使用","Downloads are blocked here. Use the deployed site."))}}
+function aseBlob(colors){const out=[];const w16=n=>out.push((n>>8)&255,n&255),w32=n=>out.push((n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255);
+ const f32=v=>{const b=new DataView(new ArrayBuffer(4));b.setFloat32(0,v,false);for(let i=0;i<4;i++)out.push(b.getUint8(i))};
+ out.push(65,83,69,70);w16(1);w16(0);w32(colors.length);
+ for(const hex of colors){const name=hex.toUpperCase();w16(1);w32(2+(name.length+1)*2+4+12+2);w16(name.length+1);for(let i=0;i<name.length;i++)w16(name.charCodeAt(i));w16(0);out.push(82,71,66,32);const h=hex.replace("#","");[0,2,4].forEach(i=>f32(parseInt(h.slice(i,i+2),16)/255));w16(2)}
+ return new Blob([new Uint8Array(out)],{type:"application/octet-stream"})}
+function pngBlob(colors){return new Promise(res=>{const c=document.createElement("canvas");const w=240;c.width=w*colors.length;c.height=w;const x=c.getContext("2d");colors.forEach((h,i)=>{x.fillStyle=h;x.fillRect(i*w,0,w,w)});c.toBlob(res,"image/png")})}
+function colorsFrom(src,id){if(src==="pal"){const p=PALS.find(x=>x.id===id);return p&&p.c}if(src==="gen")return G&&G.c;if(src==="ex")return EX;return null}
+function hexesOf(t){return[...new Set((t.match(/#[0-9A-Fa-f]{6}\b/g)||[]).map(x=>x.toUpperCase()))]}
+function boldsOf(t){return[...new Set([...t.matchAll(/\*\*([^*\n]{2,32})\*\*/g)].map(m=>m[1].replace(/[：:，,。.\s]+$/,"").trim()).filter(x=>x&&!x.includes("#")))].slice(0,12)}
+function msgActs(m,i){const h=hexesOf(m.t),k=boldsOf(m.t);
+ return`<div class="btns" style="margin-top:6px"><button class="btn sm" data-act="savemsg" data-i="${i}">${T("存入專案筆記","Save as note")}</button>${h.length>=2?`<button class="btn sm" data-act="msgpal" data-i="${i}">${T("存為配色卡","Save palette")} (${Math.min(h.length,8)})</button>`:""}${k.length?`<button class="btn sm" data-act="msgkw" data-i="${i}">${T("加入專案關鍵字","Add keywords")} (${k.length})</button>`:""}</div>`}
+function gmColors(){if(GMSEL==="gen")return G?G.c:PALS[0].c;if(GMSEL==="ex"&&EX)return EX;const p=PALS.find(x=>x.id===GMSEL);return p?p.c:PALS[0].c}
+function drawGM(D){const cv=D.getElementById("gmcv");if(!cv||!GMIMG)return;const k=Math.min(1,720/Math.max(GMIMG.naturalWidth,GMIMG.naturalHeight));cv.width=Math.round(GMIMG.naturalWidth*k);cv.height=Math.round(GMIMG.naturalHeight*k);cv.style.display="block";
+ const x=cv.getContext("2d");x.drawImage(GMIMG,0,0,cv.width,cv.height);const id=x.getImageData(0,0,cv.width,cv.height),d=id.data;const amt=GMAMT/100;
+ const st=gmColors().map(h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]).sort((a,b)=>(a[0]*.299+a[1]*.587+a[2]*.114)-(b[0]*.299+b[1]*.587+b[2]*.114));const n=st.length-1;
+ for(let i=0;i<d.length;i+=4){const l=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)/255*n;const a=Math.min(n-1,Math.floor(l)),f=l-a;for(let c=0;c<3;c++){const m=st[a][c]+(st[a+1][c]-st[a][c])*f;d[i+c]=d[i+c]+(m-d[i+c])*amt}}
+ x.putImageData(id,0,0)}
+function decorateBoard(root){root.querySelectorAll('[data-act="rm"]').forEach(b=>{const c=b.closest(".card");if(c){c.draggable=true;c.dataset.item=b.dataset.i}})}
 
 /* ---------- events ---------- */
 function bind(doc){
@@ -593,6 +689,19 @@ doc.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-act]");if(!b)return;const D=b.ownerDocument;const a=b.dataset.act,i=b.dataset.i,v=b.dataset.v;
   const pal=id=>PALS.find(p=>p.id===id);
   switch(a){
+   case"fav":toggle(state.favs,i);save();render();break;
+   case"favonly":FAVONLY=!FAVONLY;render();break;
+   case"savesite":{const x=ASSETS.find(y=>y.n===i);const q=Q.trim();addItem("site",{n:x.n,url:(q&&x.u)?x.u(q):x.h});break}
+   case"presel":{const p=curProj();const c=p&&USEMAP[p.usage];if(!c){toast(T("請先在專案設定類型","Set the project type first"));break}ACAT.length=0;c.forEach(x=>ACAT.push(x));render();break}
+   case"projkw":{const p=curProj();const k=p&&(p.keywords||"").split(/[,，、]/).map(x=>x.trim()).filter(Boolean).join(" ");if(!k){toast(T("專案還沒有關鍵字","The project has no keywords"));break}Q=k;render();break}
+   case"ase":case"png":{const c=colorsFrom(b.dataset.s,i);if(!c){toast(T("沒有可匯出的色票","Nothing to export"));break}const nm=b.dataset.n||"palette";if(a==="ase")dl(nm+".ase",aseBlob(c));else{dl(nm+".png",await pngBlob(c));toast(T("Procreate：色票 > + > 從相片新增，選這張圖","Procreate: Palettes > + > New from Photo, pick this image"))}break}
+   case"asepro":{const p=curProj();const c=[...new Set(p.items.filter(x=>x.type==="palette").flatMap(x=>x.data.c))];if(!c.length){toast(T("專案內沒有色票","No palettes in this project"));break}dl(p.name.replace(/[^\w\u4e00-\u9fa5-]+/g,"_")+".ase",aseBlob(c));break}
+   case"mv":{const p=curProj();const k=p.items.findIndex(x=>x.id===i);const d=+v;let j=k+d;while(j>=0&&j<p.items.length&&p.items[j].type!==p.items[k].type)j+=d;if(j>=0&&j<p.items.length){[p.items[k],p.items[j]]=[p.items[j],p.items[k]];save();render()}break}
+   case"imgpal":{const it=curProj().items.find(x=>x.id===i);const im=new Image();im.onload=()=>addItem("palette",{n:["圖片取色："+it.data.name,"From image: "+it.data.name],c:extract(im)});im.src=it.data.src;break}
+   case"imggm":{const it=curProj().items.find(x=>x.id===i);const im=new Image();im.onload=()=>{GMIMG=im;location.hash="#colors"};im.src=it.data.src;break}
+   case"msgpal":addItem("palette",{n:["Gemini 配色","Gemini palette"],c:hexesOf(CHAT[+i].t).slice(0,8)});break;
+   case"msgkw":{const p=ensureProject();const cur=(p.keywords||"").split(/[,，、]/).map(x=>x.trim()).filter(Boolean);boldsOf(CHAT[+i].t).forEach(x=>{if(!cur.some(y=>y.toLowerCase()===x.toLowerCase()))cur.push(x)});p.keywords=cur.join(", ");save();toast(T("已加入專案關鍵字","Added to project keywords"));break}
+   case"print":try{window.print()}catch(e){toast(T("請按 Ctrl/Cmd + P 列印","Press Ctrl/Cmd + P to print"))}break;
    case"ac":toggle(ACAT,v);render();break;
    case"at":toggle(ATAG,v);render();break;
    case"aclear":ACAT.length=0;ATAG.length=0;render();break;
@@ -627,7 +736,7 @@ doc.addEventListener("click",async ev=>{
    case"addnote":{const t=D.getElementById("notein").value.trim();if(t){curProj().items.push({id:uid(),type:"note",data:{text:t}});save();render()}break}
    case"delproj":if(!confirmDel){confirmDel=true;render()}else{state.projects=state.projects.filter(p=>p.id!==state.cur);state.cur=state.projects[0]?.id||null;confirmDel=false;save();render()}break;
    case"backup":copy(JSON.stringify(state),T("已複製備份","Backup copied"));break;
-   case"restore":{try{const s=JSON.parse(D.getElementById("restore").value);if(!Array.isArray(s.projects))throw 0;state=s;save();render();toast(T("已還原","Restored"))}catch(e){toast(T("備份文字格式不正確","That backup text is not valid"))}break}
+   case"restore":{try{const s=JSON.parse(D.getElementById("restore").value);if(!Array.isArray(s.projects))throw 0;state=s;if(!Array.isArray(state.favs))state.favs=[];save();render();toast(T("已還原","Restored"))}catch(e){toast(T("備份文字格式不正確","That backup text is not valid"))}break}
    case"exporttxt":{const p=curProj();const L=[];L.push("# "+p.name);
      [["usage",T("類型","Type")],["industry",T("產業","Industry")],["audience",T("受眾","Audience")],["keywords",T("關鍵字","Keywords")],["notes",T("備註","Notes")],["rivals",T("競品","Competitors")],["trend",T("趨勢","Trends")],["avoid",T("避免","Avoid")]].forEach(([k,l])=>{if(p[k])L.push(l+": "+p[k])});
      p.items.forEach(it=>{if(it.type==="palette")L.push("- "+tr(it.data.n)+": "+it.data.c.join(" "));
@@ -641,6 +750,8 @@ doc.addEventListener("click",async ev=>{
   }
 });
 doc.addEventListener("input",ev=>{const t=ev.target;const D=t.ownerDocument;
+  if(t.id==="cfg"||t.id==="cbg"){CFG=D.getElementById("cfg").value;CBG=D.getElementById("cbg").value;D.getElementById("cres").innerHTML=contrastHtml(CFG,CBG);return}
+  if(t.id==="gmamt"){GMAMT=+t.value;drawGM(D);return}
   if(t.id==="gbase"||t.id==="gkind"){const base=D.getElementById("gbase").value.toUpperCase(),kind=D.getElementById("gkind").value;G={base,kind,c:genPalette(base,kind)};
     D.querySelector(".panel .strip").innerHTML=G.c.map(sw).join("");return}
   if(t.id==="mmw"||t.id==="mmh"||t.id==="mmd")return calcMM(D);
@@ -649,11 +760,18 @@ doc.addEventListener("input",ev=>{const t=ev.target;const D=t.ownerDocument;
 });
 doc.addEventListener("change",ev=>{const t=ev.target;if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("ai.")){AI[t.dataset.bind.slice(3)]=t.type==="checkbox"?t.checked:t.value;saveAI();return}
   if(t.dataset&&t.dataset.bind==="cur"){state.cur=t.value;confirmDel=false;save();render()}
-  if(t.id==="gkind"||t.id==="gbase"){/* handled by input */}
+  if(t.id==="gmpal"){GMSEL=t.value;drawGM(t.ownerDocument)}
+  if(t.id==="gmfile"&&t.files[0]){loadImgFile(t.files[0]).then(im=>{GMIMG=im;render()}).catch(()=>toast(T("無法讀取這張圖片","Could not read that image")))}
+  if(t.id==="boardimg"&&t.files.length){const p=ensureProject();const fs=[...t.files];(async()=>{for(const f of fs){try{p.items.push({id:uid(),type:"image",data:{src:await fileToThumb(f),name:f.name}})}catch(e){toast(T("無法讀取圖片 ","Could not read ")+f.name)}}save();render()})()}
   if(t.id==="exfile"&&t.files[0]){const u=URL.createObjectURL(t.files[0]);const im=new Image();im.onload=()=>{EX=extract(im);URL.revokeObjectURL(u);render()};im.onerror=()=>toast(T("無法讀取這張圖片","Could not read that image"));im.src=u}
   if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("p.")){const p=curProj();if(p){p[t.dataset.bind.slice(2)]=t.value;save()}}
 });
 doc.addEventListener("keydown",ev=>{const D=ev.target.ownerDocument;if(ev.key==="Enter"&&ev.target.id==="askin"&&!ev.shiftKey&&!ev.isComposing){ev.preventDefault();D.querySelector('[data-act="send"]').click();return}if(ev.key==="Enter"&&!ev.isComposing){if(ev.target.id==="q1")D.querySelector('[data-act="qsearch"]').click();if(ev.target.id==="q2")D.querySelector('[data-act="qsearch2"]').click();if(ev.target.id==="newname")D.querySelector('[data-act="newproj"]').click()}});
+  doc.addEventListener("dragstart",ev=>{const c=ev.target.closest&&ev.target.closest("[data-item]");if(!c)return;DRAG=c.dataset.item;ev.dataTransfer.effectAllowed="move";try{ev.dataTransfer.setData("text/plain",DRAG)}catch(e){}});
+  doc.addEventListener("dragover",ev=>{const c=ev.target.closest&&ev.target.closest("[data-item]");if(!c||!DRAG)return;const p=curProj();const x=p.items.find(i=>i.id===DRAG),y=p.items.find(i=>i.id===c.dataset.item);if(x&&y&&x!==y&&x.type===y.type){ev.preventDefault();c.classList.add("dropt")}});
+  doc.addEventListener("dragleave",ev=>{const c=ev.target.closest&&ev.target.closest("[data-item]");if(c)c.classList.remove("dropt")});
+  doc.addEventListener("drop",ev=>{const c=ev.target.closest&&ev.target.closest("[data-item]");if(!c||!DRAG)return;ev.preventDefault();const p=curProj();const ai=p.items.findIndex(i=>i.id===DRAG),bi=p.items.findIndex(i=>i.id===c.dataset.item);DRAG=null;if(ai<0||bi<0||ai===bi||p.items[ai].type!==p.items[bi].type)return;const[m]=p.items.splice(ai,1);p.items.splice(bi,0,m);save();render()});
+  doc.addEventListener("dragend",()=>{DRAG=null;doc.querySelectorAll(".dropt").forEach(e=>e.classList.remove("dropt"))});
 }
 bind(document);
 window.addEventListener("hashchange",()=>{confirmDel=false;render();window.scrollTo(0,0)});
