@@ -151,6 +151,7 @@ th{font-size:12px;color:var(--muted);font-weight:500}
 .msg ul{margin:4px 0;padding-left:18px}
 .msg .src{font-size:12px;color:var(--muted);margin-top:6px}
 .msg .src a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chatthumb{max-width:100%;max-height:150px;border-radius:8px;display:block;margin-bottom:6px}
 .hxb{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:0 6px 0 3px;font:500 12px var(--f-body);display:inline-flex;gap:4px;align-items:center}
 .hxb i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid var(--line)}
 .askbar{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
@@ -365,6 +366,7 @@ const TODO=[
 ["把對話結果自動整理成配色與關鍵字，直接存入靈感板","Turn chat answers into palettes and keywords on the board automatically","next"],
 ["依專案簡報自動推薦素材、配色與範例","Auto-recommend assets, palettes and references from the project brief","api"],
 ["真實素材圖片串接（Unsplash、Pexels、Pixabay 需 API key）","Real image results from Unsplash, Pexels, Pixabay (needs API keys)","api"],
+["持續畫面偵測（定時擷取，額度消耗較高）","Continuous screen watching (periodic capture, higher cost)","next"],
 ["雲端同步與登入，跨裝置存取專案","Cloud sync and login for cross-device projects","server"],
 ["範例庫擴充：獲獎作品資料庫與標註「為什麼好」","Expand the reference library with award-winning work and 'why it works' notes","data"],
 ["Procreate 原生 .swatches 匯出（目前提供 ASE 與 PNG 色票圖，Procreate 可從相片建立色票）","Native Procreate .swatches export (ASE and PNG strips available now)","next"]
@@ -416,7 +418,9 @@ A("Freesound","音效資料庫（授權各異）","Sound effects (licenses vary)
 ];
 let CFG="#1D1B2F",CBG="#F4E4C1",GMAMT=100,FAVONLY=false,DRAG=null,GMIMG=null,GMSEL="gen",ACAT=[],ATAG=[],MINI={tab:"ask"},pip=null,CHAT=[],BUSY=false;
 const AIKEY="atelier-ai";
-let AI={key:"",model:"gemini-2.5-flash",search:true,brief:true};
+let AI={key:"",model:"gemini-2.5-flash",search:true,brief:true,soft:"auto",ver:""};
+let CAP={stream:null,video:null};
+const SOFTS=["Photoshop","Clip Studio Paint","Procreate","Illustrator","Figma","Krita","Blender","After Effects","Premiere Pro","DaVinci Resolve","Affinity","Canva"];
 try{Object.assign(AI,JSON.parse(localStorage.getItem(AIKEY)||"{}"))}catch(e){}
 const saveAI=()=>{try{localStorage.setItem(AIKEY,JSON.stringify(AI))}catch(e){}};
 const toggle=(arr,v)=>{const i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1)};
@@ -506,7 +510,7 @@ function md(s){let h=esc(s);
  return out+(inl?"</ul>":"")}
 function chatHtml(){
  if(!CHAT.length&&!BUSY)return`<p class="sub" style="font-size:13px">${T("問任何設計相關的問題，例如產業趨勢、競品、關鍵字或發想方向。專案簡報會自動帶入。","Ask anything design-related: industry trends, competitors, keywords or ideas. Your project brief is included automatically.")}</p>`;
- return CHAT.map((m,i)=>m.r==="u"?`<div class="msg u">${esc(m.t)}</div>`:m.err?`<div class="msg a err">${esc(m.t)}</div>`:`<div class="msg a">${md(m.t)}${m.src&&m.src.length?`<div class="src">${T("來源","Sources")}：${m.src.slice(0,5).map(x=>`<a href="${esc(x.uri)}" target="_blank" rel="noopener">${esc(x.title||x.uri)}</a>`).join("")}</div>`:""}${msgActs(m,i)}</div>`).join("")+(BUSY?`<div class="msg a">${T("思考中…","Thinking…")}</div>`:"")}
+ return CHAT.map((m,i)=>m.r==="u"?`<div class="msg u">${m.img?`<img class="chatthumb" src="${m.img}" alt="">`:""}${esc(m.t)}</div>`:m.err?`<div class="msg a err">${esc(m.t)}</div>`:`<div class="msg a">${md(m.t)}${m.src&&m.src.length?`<div class="src">${T("來源","Sources")}：${m.src.slice(0,5).map(x=>`<a href="${esc(x.uri)}" target="_blank" rel="noopener">${esc(x.title||x.uri)}</a>`).join("")}</div>`:""}${msgActs(m,i)}</div>`).join("")+(BUSY?`<div class="msg a">${T("思考中…","Thinking…")}</div>`:"")}
 function renderChat(){docs().forEach(d=>{const el=d.getElementById("chatlog");if(el){el.innerHTML=chatHtml();el.scrollTop=el.scrollHeight}})}
 function briefText(){const p=curProj();if(!p)return"";const u=USAGE.find(x=>x[0]===p.usage);
  return[["專案",p.name],["類型",u&&u[0]?u[1]:""],["客戶產業",p.industry],["目標受眾",p.audience],["風格關鍵字",p.keywords],["備註",p.notes]].filter(x=>x[1]).map(x=>x[0]+"："+x[1]).join("\n")}
@@ -515,13 +519,15 @@ function quickPrompts(){return[
  T("列出 5 個同類型的競品或參考作品，說明各自的視覺特色。","List 5 competitors or reference works of this type and describe their visual traits."),
  T("給我 10 個可以拿去素材網站搜尋的英文關鍵字，每個用粗體標出，例如 **grain texture**。","Give me 10 English keywords for asset sites, each in bold like **grain texture**."),
  T("針對這個專案，給我 5 個不同的創意發想方向。","Give me 5 different creative directions for this project.")]}
-async function askGemini(text){
+async function askGemini(text,frame){
  if(!AI.key){toast(T("請先在設定貼上 Gemini API key","Paste your Gemini API key in Settings first"));docs().forEach(d=>{const x=d.querySelector("details.set");if(x)x.open=true});return}
  if(BUSY)return;
- CHAT.push({r:"u",t:text});BUSY=true;renderChat();
+ CHAT.push({r:"u",t:text,img:frame&&frame.thumb});BUSY=true;renderChat();
  const contents=CHAT.filter(m=>!m.err).map(m=>({role:m.r==="u"?"user":"model",parts:[{text:m.t}]}));
+ if(frame)contents[contents.length-1].parts.push({inlineData:{mimeType:"image/jpeg",data:frame.full.split(",")[1]}});
  let sys=state.lang==="zh"?"你是協助數位插畫家與設計師的資料助理。請用繁體中文回答，簡潔、列點、具體可執行。提到配色時附上 HEX，引用資料請說明來源。列出關鍵字時請用粗體（**）標示。":"You are a research assistant for digital illustrators and designers. Answer concisely with bullets and actionable detail. Give HEX codes for colors and cite sources. Put keywords in bold (**).";
  const bt=AI.brief?briefText():"";if(bt)sys+="\n\n目前專案簡報 / Current project brief:\n"+bt;
+ if(frame)sys+="\n\n"+T("使用者附上目前的螢幕截圖。","The user attached a screenshot of their current screen.")+softInfo()+T("請辨識畫面上的介面與目前狀態，用簡短編號步驟教使用者如何使用工具或做出想要的效果，並指出選單路徑、面板位置與快捷鍵。看不清楚或不確定時請直接說明，不要猜測畫面上看不到的內容。","Identify the interface and current state, then give short numbered steps with menu paths, panel locations and shortcuts. If something is unclear, say so instead of guessing.");
  const body={systemInstruction:{parts:[{text:sys}]},contents};if(AI.search)body.tools=[{google_search:{}}];
  const url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(AI.model||"gemini-2.5-flash")+":generateContent";
  const call=async()=>{const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":AI.key},body:JSON.stringify(body)});return[r,await r.json().catch(()=>({}))]};
@@ -535,15 +541,38 @@ async function askGemini(text){
  catch(e){CHAT.push({r:"a",t:T("請求失敗：","Request failed: ")+String(e.message||e),err:true})}
  BUSY=false;renderChat()}
 V.ask=mini=>`${mini?"":`<h2>${T("問 Gemini","Ask Gemini")}</h2><p class="sub">${T("直接在這裡查資料、問問題。會自動帶入目前專案的簡報，答案可一鍵存進靈感板。","Look things up and ask questions here. The current project brief is included, and answers can be saved to the board in one click.")}</p>`}
+<div class="btns" id="shbar" style="margin-top:10px;align-items:center">${shareHtml()}</div>
 <div class="quick">${["趨勢","競品","關鍵字","發想"].map((l,i)=>`<button class="btn sm" data-act="quick" data-i="${i}">${T(l,["Trends","Competitors","Keywords","Ideas"][i])}</button>`).join("")}</div>
-<div class="chatlog" id="chatlog" style="height:${mini?"calc(100vh - 400px)":"min(56vh,500px)"}">${chatHtml()}</div>
+<div class="chatlog" id="chatlog" style="height:${mini?"calc(100vh - 470px)":"min(56vh,500px)"}">${chatHtml()}</div>
 <div class="askbar"><textarea id="askin" rows="2" placeholder="${T("輸入問題，Enter 送出，Shift+Enter 換行","Type a question. Enter to send, Shift+Enter for a new line")}" aria-label="${T("問題","Question")}"></textarea><button class="btn pri" data-act="send">${T("送出","Send")}</button></div>
 <div class="btns" style="margin-top:8px"><button class="btn sm" data-act="clearchat">${T("清除對話","Clear chat")}</button></div>
 <details class="set"${AI.key?"":" open"}><summary>${T("設定（API key）","Settings (API key)")}</summary><div class="form">
 <div class="field wide"><label for="aikey">Gemini API key</label><input type="password" id="aikey" data-bind="ai.key" value="${esc(AI.key)}" autocomplete="off" spellcheck="false"></div>
 <div class="field"><label for="aimodel">${T("模型","Model")}</label><input type="text" id="aimodel" data-bind="ai.model" value="${esc(AI.model)}"></div>
+<div class="field"><label for="aisoft">${T("目前使用的軟體","Software in use")}</label><select id="aisoft" data-bind="ai.soft"><option value="auto"${AI.soft==="auto"?" selected":""}>${T("自動判斷","Auto-detect")}</option>${SOFTS.map(x=>`<option value="${x}"${AI.soft===x?" selected":""}>${x}</option>`).join("")}</select></div>
+<div class="field"><label for="aiver">${T("版本與介面語言（選填）","Version and UI language (optional)")}</label><input type="text" id="aiver" data-bind="ai.ver" value="${esc(AI.ver)}" placeholder="${T("例如：2025、繁體中文介面","e.g. 2025, English UI")}"></div>
 <div class="field"><label><input type="checkbox" data-bind="ai.search"${AI.search?" checked":""}> ${T("啟用 Google 搜尋佐證","Use Google Search grounding")}</label><label><input type="checkbox" data-bind="ai.brief"${AI.brief?" checked":""}> ${T("帶入專案簡報","Include project brief")}</label></div></div>
 <p class="sub" style="font-size:12px;margin-top:6px">${T("key 只存在這個瀏覽器，請求直接送到 Google，不經過其他伺服器。請勿在公用電腦儲存。","The key stays in this browser and requests go straight to Google. Do not save it on a shared computer.")}</p></details>`;
+
+/* ---------- screen guidance (on demand) ---------- */
+function softInfo(){return AI.soft==="auto"?T("請先從畫面判斷使用者正在用的軟體。","First identify which software is on screen. "):T("使用者使用的軟體：","Software in use: ")+AI.soft+(AI.ver?"（"+AI.ver+"）":"")+(state.lang==="zh"?"。":". ")}
+function shareHtml(){return CAP.stream?`<span class="badge free">● ${T("分享中","Sharing")}</span><button class="btn sm pri" data-act="lookscreen">${T("看畫面並指導","Look and guide")}</button><button class="btn sm" data-act="lookcomp">${T("評論構圖","Composition")}</button><button class="btn sm" data-act="lookcolor">${T("檢視配色","Colors")}</button><button class="btn sm" data-act="stopshare">${T("停止分享","Stop")}</button>`:`<button class="btn sm" data-act="share">${T("分享畫面","Share screen")}</button><span class="sub" style="font-size:12px">${T("選擇設計軟體視窗。只有按下按鈕時才會擷取並傳送。","Pick your design app window. A frame is sent only when you press a button.")}</span>`}
+function renderShare(){docs().forEach(d=>{const e=d.getElementById("shbar");if(e)e.innerHTML=shareHtml()})}
+async function startShare(win){
+ const md=(win&&win.navigator.mediaDevices)||navigator.mediaDevices;
+ if(!md||!md.getDisplayMedia){toast(T("此瀏覽器不支援畫面分享，請用桌面版 Chrome 或 Edge","Screen sharing needs desktop Chrome or Edge"));return}
+ try{const st=await md.getDisplayMedia({video:true,audio:false});const v=document.createElement("video");v.srcObject=st;v.muted=true;await v.play();
+  CAP={stream:st,video:v};st.getVideoTracks()[0].addEventListener("ended",stopShare);renderShare()}
+ catch(e){toast(T("沒有取得畫面分享權限，或此環境不允許分享","Screen share was denied or is blocked here"))}}
+function stopShare(){if(CAP.stream)CAP.stream.getTracks().forEach(t=>t.stop());CAP={stream:null,video:null};renderShare()}
+function grabFrame(){const v=CAP.video;if(!v||!v.videoWidth)return null;
+ const mk=max=>{const k=Math.min(1,max/Math.max(v.videoWidth,v.videoHeight));const c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8)};
+ return{full:mk(1280),thumb:mk(320)}}
+function lookScreen(mode,q){const f=grabFrame();if(!f){toast(T("尚未分享畫面，或畫面還沒準備好","Share your screen first"));return}
+ const base=mode==="lookcomp"?T("請評論畫面中作品的構圖：視覺重心、留白、層次與可改進處，用列點說明。","Critique the composition of the artwork on screen: focal point, spacing, hierarchy and fixes, as bullets.")
+  :mode==="lookcolor"?T("請檢視畫面中作品的配色：主要色（以估計 HEX 表示）、對比、和諧度與改進建議。HEX 僅為估計。","Review the color of the artwork on screen: main colors (estimated HEX), contrast, harmony and fixes. HEX values are estimates.")
+  :(q||T("請看我目前的畫面，告訴我下一步該怎麼操作。","Look at my screen and tell me what to do next."));
+ askGemini(mode==="lookscreen"||!q?base:base+"\n"+q,f)}
 
 /* ---------- mini window ---------- */
 function miniBoard(){const p=curProj();if(!p)return`<p class="sub">${T("尚無專案，先到專案頁建立。","No project yet. Create one on the Projects page.")}</p>`;
@@ -689,6 +718,9 @@ doc.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-act]");if(!b)return;const D=b.ownerDocument;const a=b.dataset.act,i=b.dataset.i,v=b.dataset.v;
   const pal=id=>PALS.find(p=>p.id===id);
   switch(a){
+   case"share":startShare(D.defaultView);break;
+   case"stopshare":stopShare();break;
+   case"lookscreen":case"lookcomp":case"lookcolor":{const ta=D.getElementById("askin");const q=ta?ta.value.trim():"";if(ta)ta.value="";lookScreen(a,q);break}
    case"fav":toggle(state.favs,i);save();render();break;
    case"favonly":FAVONLY=!FAVONLY;render();break;
    case"savesite":{const x=ASSETS.find(y=>y.n===i);const q=Q.trim();addItem("site",{n:x.n,url:(q&&x.u)?x.u(q):x.h});break}
