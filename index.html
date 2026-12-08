@@ -418,10 +418,11 @@ A("Freesound","音效資料庫（授權各異）","Sound effects (licenses vary)
 ];
 let CFG="#1D1B2F",CBG="#F4E4C1",GMAMT=100,FAVONLY=false,DRAG=null,GMIMG=null,GMSEL="gen",ACAT=[],ATAG=[],MINI={tab:"ask"},pip=null,CHAT=[],BUSY=false;
 const AIKEY="atelier-ai";
-let AI={key:"",model:"gemini-2.5-flash",search:true,brief:true,soft:"auto",ver:""};
+let AI={key:"",model:"gemini-2.5-flash",search:true,brief:true,soft:"Clip Studio Paint",ver:""};
 let CAP={stream:null,video:null};
 const SOFTS=["Photoshop","Clip Studio Paint","Procreate","Illustrator","Figma","Krita","Blender","After Effects","Premiere Pro","DaVinci Resolve","Affinity","Canva"];
 try{Object.assign(AI,JSON.parse(localStorage.getItem(AIKEY)||"{}"))}catch(e){}
+if(!AI.softChosen)AI.soft="Clip Studio Paint";
 const saveAI=()=>{try{localStorage.setItem(AIKEY,JSON.stringify(AI))}catch(e){}};
 const toggle=(arr,v)=>{const i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1)};
 const docs=()=>[document,pip&&pip.document].filter(Boolean);
@@ -787,7 +788,7 @@ doc.addEventListener("input",ev=>{const t=ev.target;const D=t.ownerDocument;
   if(t.id==="gbase"||t.id==="gkind"){const base=D.getElementById("gbase").value.toUpperCase(),kind=D.getElementById("gkind").value;G={base,kind,c:genPalette(base,kind)};
     D.querySelector(".panel .strip").innerHTML=G.c.map(sw).join("");return}
   if(t.id==="mmw"||t.id==="mmh"||t.id==="mmd")return calcMM(D);
-  const bind=t.dataset&&t.dataset.bind;if(!bind||t.type==="checkbox")return;if(bind.startsWith("ai.")){AI[bind.slice(3)]=t.value;saveAI();return}
+  const bind=t.dataset&&t.dataset.bind;if(!bind||t.type==="checkbox")return;if(bind.startsWith("ai.")){AI[bind.slice(3)]=t.value;if(bind==="ai.soft")AI.softChosen=true;saveAI();return}
   if(bind.startsWith("p.")){const p=curProj();if(p){p[bind.slice(2)]=t.value;save();if(bind==="p.name")renderTop()}}
 });
 doc.addEventListener("change",ev=>{const t=ev.target;if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("ai.")){AI[t.dataset.bind.slice(3)]=t.type==="checkbox"?t.checked:t.value;saveAI();return}
