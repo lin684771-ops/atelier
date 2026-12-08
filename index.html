@@ -199,6 +199,17 @@ canvas{max-width:100%}
  .app{display:block}.main{padding:0}
  .pitch{border:0;padding:0;max-width:none}
 }
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px;align-items:start}
+.widget{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.widget[draggable="true"]{cursor:grab;outline:1px dashed var(--line)}
+.widget.dropt{outline:2px dashed var(--accent2)}
+.w-s{grid-column:span 1}.w-m{grid-column:span 2}.w-l{grid-column:span 3}
+.dash.mini1{grid-template-columns:1fr}.dash.mini1>.widget{grid-column:auto}
+.draghint{display:flex;justify-content:center;gap:8px;font-size:11px;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:3px 8px;letter-spacing:.04em}
+@media (max-width:1180px){.dash{grid-template-columns:repeat(2,minmax(0,1fr))}.w-l{grid-column:span 2}}
+@media (max-width:700px){.dash{grid-template-columns:1fr}.w-m,.w-l{grid-column:auto}}
 @media (max-width:820px){
   .app{grid-template-columns:1fr}
   .rail{position:static;height:auto;flex-direction:row;align-items:center;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line);gap:10px;overflow-x:auto}
@@ -363,15 +374,13 @@ const MATS=[
 {id:"m8",n:["放射光線","Sunburst"],css:"background:repeating-conic-gradient(from 0deg at 50% 100%,#e8a33d 0 8deg,#f4e4c1 8deg 16deg);"}
 ];
 const TODO=[
-["瀏覽器擴充功能：在任何網站一鍵存入專案","Browser extension: save from any site into a project","next"],
+["瀏覽器擴充功能：在任何網站一鍵存入專案（需另外設計與上架）","Browser extension: save from any site into a project (separate build)","next"],
 ["Gemini 後端代理：公開營運前改由伺服器保管 key，不讓使用者自帶","Gemini backend proxy: keep the key server-side before public launch","server"],
-["把對話結果自動整理成配色與關鍵字，直接存入靈感板","Turn chat answers into palettes and keywords on the board automatically","next"],
-["依專案簡報自動推薦素材、配色與範例","Auto-recommend assets, palettes and references from the project brief","api"],
 ["真實素材圖片串接（Unsplash、Pexels、Pixabay 需 API key）","Real image results from Unsplash, Pexels, Pixabay (needs API keys)","api"],
-["持續畫面偵測（定時擷取，額度消耗較高）","Continuous screen watching (periodic capture, higher cost)","next"],
-["雲端同步與登入，跨裝置存取專案","Cloud sync and login for cross-device projects","server"],
+["雲端同步與登入，跨裝置存取專案與面板版面","Cloud sync and login for projects and dashboard layout across devices","server"],
 ["範例庫擴充：獲獎作品資料庫與標註「為什麼好」","Expand the reference library with award-winning work and 'why it works' notes","data"],
-["Procreate 原生 .swatches 匯出（目前提供 ASE 與 PNG 色票圖，Procreate 可從相片建立色票）","Native Procreate .swatches export (ASE and PNG strips available now)","next"]
+["Procreate 原生 .swatches 匯出（目前提供 ASE 與 PNG 色票圖，Procreate 可從相片建立色票）","Native Procreate .swatches export (ASE and PNG strips available now)","next"],
+["以 Gemini 強化專案推薦（目前為關鍵字比對）","Gemini-powered project recommendations (currently keyword matching)","api"]
 ];
 
 
@@ -422,6 +431,8 @@ let CFG="#1D1B2F",CBG="#F4E4C1",GMAMT=100,FAVONLY=false,DRAG=null,GMIMG=null,GMS
 const AIKEY="atelier-ai";
 let AI={key:"",model:"gemini-2.5-flash",search:true,brief:true,soft:"Clip Studio Paint",ver:""};
 let CAP={stream:null,video:null};
+let WATCH={on:false,timer:null,last:null,pending:false,count:0};
+let DASHEDIT=false,DRAGW=null,WI=0;
 const SOFTS=["Photoshop","Clip Studio Paint","Procreate","Illustrator","Figma","Krita","Blender","After Effects","Premiere Pro","DaVinci Resolve","Affinity","Canva"];
 try{Object.assign(AI,JSON.parse(localStorage.getItem(AIKEY)||"{}"))}catch(e){}
 if(!AI.softChosen)AI.soft="Clip Studio Paint";
@@ -429,7 +440,8 @@ let storageOK=true;
 try{localStorage.setItem("atelier-test","1");localStorage.removeItem("atelier-test")}catch(e){storageOK=false}
 const saveAI=()=>{try{localStorage.setItem(AIKEY,JSON.stringify(AI));return localStorage.getItem(AIKEY)!==null}catch(e){return false}};
 function loadAI(){try{Object.assign(AI,JSON.parse(localStorage.getItem(AIKEY)||"{}"))}catch(e){}if(!AI.softChosen)AI.soft="Clip Studio Paint"}
-function keyStat(){return!storageOK?T("⚠ 瀏覽器不允許儲存資料，key 無法記住。請檢查無痕模式或隱私設定。","⚠ This browser blocks storage, so the key cannot be remembered. Check private mode or privacy settings."):AI.key?T("✓ 已儲存在這個瀏覽器，下次開啟與迷你視窗都會自動填入。","✓ Saved in this browser. It will auto-fill next time, including in the mini window."):T("尚未設定。貼上後會自動儲存。","Not set. It saves automatically when you paste it.")}
+const maskKey=()=>AI.key?AI.key.slice(0,4)+"…"+AI.key.slice(-2):"";
+function keyStat(){return!storageOK?T("⚠ 瀏覽器不允許儲存資料，key 無法記住。請檢查無痕模式或隱私設定。","⚠ This browser blocks storage, so the key cannot be remembered. Check private mode or privacy settings."):AI.key?T("✓ 已儲存 ","✓ Saved ")+maskKey()+T("。下次開啟與迷你視窗都會自動填入。",". It will auto-fill next time, including in the mini window."):T("尚未設定。貼上後會自動儲存。","Not set. It saves automatically when you paste it.")}
 const toggle=(arr,v)=>{const i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1)};
 const docs=()=>[document,pip&&pip.document].filter(Boolean);
 
@@ -457,12 +469,7 @@ V.home=()=>{const p=curProj();return`
 <p>${T("配色、素材、風格範例與特效技法放在同一處，找到的東西直接存進專案，不用再開一堆分頁。","Palettes, assets, style references and effect recipes in one place. Save what you find into a project instead of keeping twenty tabs open.")}</p>
 <div class="search"><input type="search" id="q1" placeholder="${T("輸入主題，例如：夜市 水彩 復古","Type a topic, e.g. night market watercolor retro")}" value="${esc(Q)}" aria-label="${T("搜尋主題","Search topic")}"><button class="btn pri" data-act="qsearch">${T("同時開啟各平台搜尋","Search every platform")}</button></div>
 ${links(Q)}</section>
-<section class="sec"><h2>${T("開始工作","Start here")}</h2><div class="grid">
-<a class="tile" href="#colors"><b>${T("配色","Colors")}</b><span>${T("24 組精選配色，也能從色彩或圖片生成","24 curated palettes, plus generate from a color or image")}</span></a>
-<a class="tile" href="#materials"><b>${T("素材","Assets")}</b><span>${T("可直接複製的 CSS 材質，以及各素材平台的搜尋跳轉","Copy-ready CSS textures and search jumps to asset sites")}</span></a>
-<a class="tile" href="#styles"><b>${T("風格範例","Styles")}</b><span>${T("12 種插畫風格，附色板、技法與適用場合","12 illustration styles with palette, technique and use cases")}</span></a>
-<a class="tile" href="#lookup"><b>${T("速查","Lookup")}</b><span>${T("特效做法、字體搭配、畫布尺寸與 dpi 換算","Effect recipes, font pairs, canvas sizes and dpi math")}</span></a>
-<a class="tile" href="#project"><b>${T("專案","Projects")}</b><span>${p?T("繼續：","Continue: ")+esc(p.name):T("建立專案，把所有靈感收在一起","Create a project to hold everything together")}</span></a></div></section>`};
+<section class="sec">${dashboard(false)}</section>`};
 
 V.colors=()=>{
  const list=PALS.filter(p=>colorTag==="all"||p.t.includes(colorTag));
@@ -555,7 +562,7 @@ V.ask=mini=>`${mini?"":`<h2>${T("問 Gemini","Ask Gemini")}</h2><p class="sub">$
 <div class="askbar"><textarea id="askin" rows="2" placeholder="${T("輸入問題，Enter 送出，Shift+Enter 換行","Type a question. Enter to send, Shift+Enter for a new line")}" aria-label="${T("問題","Question")}"></textarea><button class="btn pri" data-act="send">${T("送出","Send")}</button></div>
 <div class="btns" style="margin-top:8px"><button class="btn sm" data-act="clearchat">${T("清除對話","Clear chat")}</button></div>
 <details class="set"${AI.key?"":" open"}><summary>${T("設定（API key）","Settings (API key)")}</summary><div class="form">
-<div class="field wide"><label for="aikey">Gemini API key</label><input type="password" id="aikey" data-bind="ai.key" value="${esc(AI.key)}" autocomplete="off" spellcheck="false"></div>
+<div class="field wide"><label for="aikey">Gemini API key</label><div class="search" style="margin:0"><input type="password" id="aikey" data-bind="ai.key" value="${esc(AI.key)}" autocomplete="off" spellcheck="false" placeholder="${T("貼上後按 Enter 或儲存","Paste, then press Enter or Save")}"><button class="btn pri" data-act="savekey">${T("儲存","Save")}</button></div></div>
 <p class="sub" id="keystat" style="font-size:12px;grid-column:1/-1;margin-top:-6px">${keyStat()}</p>
 <div class="field"><label for="aimodel">${T("模型","Model")}</label><input type="text" id="aimodel" data-bind="ai.model" value="${esc(AI.model)}"></div>
 <div class="field"><label for="aisoft">${T("目前使用的軟體","Software in use")}</label><select id="aisoft" data-bind="ai.soft"><option value="auto"${AI.soft==="auto"?" selected":""}>${T("自動判斷","Auto-detect")}</option>${SOFTS.map(x=>`<option value="${x}"${AI.soft===x?" selected":""}>${x}</option>`).join("")}</select></div>
@@ -565,30 +572,83 @@ V.ask=mini=>`${mini?"":`<h2>${T("問 Gemini","Ask Gemini")}</h2><p class="sub">$
 
 /* ---------- screen guidance (on demand) ---------- */
 function softInfo(){return AI.soft==="auto"?T("請先從畫面判斷使用者正在用的軟體。","First identify which software is on screen. "):T("使用者使用的軟體：","Software in use: ")+AI.soft+(AI.ver?"（"+AI.ver+"）":"")+(state.lang==="zh"?"。":". ")}
-function shareHtml(){return CAP.stream?`<span class="badge free">● ${T("分享中","Sharing")}</span><button class="btn sm pri" data-act="lookscreen">${T("看畫面並指導","Look and guide")}</button><button class="btn sm" data-act="lookcomp">${T("評論構圖","Composition")}</button><button class="btn sm" data-act="lookcolor">${T("檢視配色","Colors")}</button><button class="btn sm" data-act="stopshare">${T("停止分享","Stop")}</button>`:`<button class="btn sm" data-act="share">${T("分享畫面","Share screen")}</button><span class="sub" style="font-size:12px">${T("選擇設計軟體視窗。只有按下按鈕時才會擷取並傳送。","Pick your design app window. A frame is sent only when you press a button.")}</span>`}
+function shareHtml(){return CAP.stream?`<span class="badge free">● ${T("分享中","Sharing")}</span><button class="btn sm pri" data-act="lookscreen">${T("看畫面並指導","Look and guide")}</button><button class="btn sm" data-act="lookcomp">${T("評論構圖","Composition")}</button><button class="btn sm" data-act="lookcolor">${T("檢視配色","Colors")}</button>${WATCH.on?`<button class="btn sm" data-act="stopwatch" aria-pressed="true">⏹ ${T("停止自動觀察","Stop watching")} (${WATCH.count}/10)</button>`:`<button class="btn sm" data-act="startwatch" title="${T("每 20 秒檢查一次，畫面有變化且停止操作後才送出，最多 10 次","Checks every 20 s and sends only after the screen changed and settled, up to 10 times")}">${T("自動觀察","Auto watch")}</button>`}<button class="btn sm" data-act="stopshare">${T("停止分享","Stop")}</button>`:`<button class="btn sm" data-act="share">${T("分享畫面","Share screen")}</button><span class="sub" style="font-size:12px">${T("選擇設計軟體視窗。只有按下按鈕時才會擷取並傳送。","Pick your design app window. A frame is sent only when you press a button.")}</span>`}
 function renderShare(){docs().forEach(d=>{const e=d.getElementById("shbar");if(e)e.innerHTML=shareHtml()})}
 async function startShare(win){
- const md=(win&&win.navigator.mediaDevices)||navigator.mediaDevices;
- if(!md||!md.getDisplayMedia){toast(T("此瀏覽器不支援畫面分享，請用桌面版 Chrome 或 Edge","Screen sharing needs desktop Chrome or Edge"));return}
- try{const st=await md.getDisplayMedia({video:true,audio:false});const v=document.createElement("video");v.srcObject=st;v.muted=true;await v.play();
-  CAP={stream:st,video:v};st.getVideoTracks()[0].addEventListener("ended",stopShare);renderShare()}
- catch(e){toast(T("沒有取得畫面分享權限，或此環境不允許分享","Screen share was denied or is blocked here"))}}
-function stopShare(){if(CAP.stream)CAP.stream.getTracks().forEach(t=>t.stop());CAP={stream:null,video:null};renderShare()}
+ const tries=[win,window].filter((w,i,a)=>w&&a.indexOf(w)===i).map(w=>w.navigator.mediaDevices).filter(m=>m&&m.getDisplayMedia);
+ if(!tries.length){toast(T("此瀏覽器不支援畫面分享，請用桌面版 Chrome 或 Edge","Screen sharing needs desktop Chrome or Edge"));return}
+ for(const md of tries){
+  try{const st=await md.getDisplayMedia({video:true,audio:false});const v=document.createElement("video");v.srcObject=st;v.muted=true;await v.play();
+   CAP={stream:st,video:v};st.getVideoTracks()[0].addEventListener("ended",stopShare);renderShare();return}
+  catch(e){}}
+ toast(T("沒有取得畫面分享權限，或此環境不允許分享","Screen share was denied or is blocked here"))}
+function stopShare(){if(WATCH.on)stopWatch();if(CAP.stream)CAP.stream.getTracks().forEach(t=>t.stop());CAP={stream:null,video:null};renderShare()}
 function grabFrame(){const v=CAP.video;if(!v||!v.videoWidth)return null;
  const mk=max=>{const k=Math.min(1,max/Math.max(v.videoWidth,v.videoHeight));const c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8)};
  return{full:mk(1280),thumb:mk(320)}}
 function lookScreen(mode,q){const f=grabFrame();if(!f){toast(T("尚未分享畫面，或畫面還沒準備好","Share your screen first"));return}
- const base=mode==="lookcomp"?T("請評論畫面中作品的構圖：視覺重心、留白、層次與可改進處，用列點說明。","Critique the composition of the artwork on screen: focal point, spacing, hierarchy and fixes, as bullets.")
+ const base=mode==="watch"?T("（自動觀察）請用 2 到 3 句話簡短說明畫面目前的狀態與最可能的下一步或常見錯誤；沒有需要提醒的就只回答「目前沒有建議」。","(Auto watch) In 2-3 sentences, describe the current state and the likely next step or common mistake. If nothing needs flagging, just say there is no suggestion."):mode==="lookcomp"?T("請評論畫面中作品的構圖：視覺重心、留白、層次與可改進處，用列點說明。","Critique the composition of the artwork on screen: focal point, spacing, hierarchy and fixes, as bullets.")
   :mode==="lookcolor"?T("請檢視畫面中作品的配色：主要色（以估計 HEX 表示）、對比、和諧度與改進建議。HEX 僅為估計。","Review the color of the artwork on screen: main colors (estimated HEX), contrast, harmony and fixes. HEX values are estimates.")
   :(q||T("請看我目前的畫面，告訴我下一步該怎麼操作。","Look at my screen and tell me what to do next."));
  askGemini(mode==="lookscreen"||!q?base:base+"\n"+q,f)}
 
+/* ---------- auto watch ---------- */
+function frameSig(){const v=CAP.video;if(!v||!v.videoWidth)return null;const c=document.createElement("canvas");c.width=32;c.height=18;const x=c.getContext("2d");x.drawImage(v,0,0,32,18);return x.getImageData(0,0,32,18).data}
+function startWatch(){if(!CAP.stream){toast(T("請先分享畫面","Share your screen first"));return}WATCH.on=true;WATCH.count=0;WATCH.pending=false;WATCH.last=frameSig();WATCH.timer=setInterval(watchTick,20000);renderShare()}
+function stopWatch(){WATCH.on=false;clearInterval(WATCH.timer);renderShare()}
+function watchTick(){if(!WATCH.on||BUSY)return;const s=frameSig();if(!s)return;let d=0;
+ if(WATCH.last){for(let i=0;i<s.length;i+=4)d+=Math.abs(s[i]-WATCH.last[i])+Math.abs(s[i+1]-WATCH.last[i+1])+Math.abs(s[i+2]-WATCH.last[i+2]);d/=(s.length/4)*765}
+ WATCH.last=s;
+ if(d>=0.03){WATCH.pending=true;return}
+ if(!WATCH.pending)return;
+ WATCH.pending=false;WATCH.count++;renderShare();lookScreen("watch","");
+ if(WATCH.count>=10){stopWatch();toast(T("自動觀察已達 10 次上限，已停止","Auto watch reached its 10-call limit and stopped"))}}
+
+/* ---------- recommendations ---------- */
+const KWTAGS={pastel:["柔和","粉彩","溫柔","pastel","soft","可愛","cute","夢幻"],retro:["復古","retro","vintage","懷舊","老派","舊"],dark:["暗","dark","夜","night","神秘","酷"],nature:["自然","森林","植物","nature","綠","環保","有機","草"],neon:["霓虹","neon","賽博","cyber","未來","電競","科技","螢光"],earth:["大地","咖啡","陶","earth","手作","質樸"],ocean:["海","ocean","水","夏","藍"],sunset:["日落","sunset","黃昏","夕陽"],cool:["冷","cool","冰","北歐","清爽"],warm:["暖","warm","熱情","食","餐","橘"]};
+const KWSTYLE={s1:["顆粒","噴槍","grain"],s2:["半調","網點","波普","pop","halftone","漫畫"],s3:["扁平","幾何","flat","簡約","品牌"],s4:["水彩","日系","watercolor","溫柔","繪本"],s5:["賽博","霓虹","cyber","neon","遊戲","未來"],s6:["復古","海報","retro","poster","旅遊"],s7:["riso","孔版","雙色","獨立","zine"],s8:["線稿","塗鴉","doodle","line","貼圖"],s9:["像素","pixel"],s10:["厚塗","水粉","gouache","風景"],s11:["黏土","clay","3d","圓潤"],s12:["極簡","人物","minimal","角色"]};
+const USESTYLE={character:["s12","s8"],cover:["s1","s6","s10"],poster:["s6","s2","s7"],merch:["s8","s2","s3"],avatar:["s12","s11"],book:["s4","s10"],concept:["s5","s10"]};
+function recommend(p){const t=[p.name,p.keywords,p.industry,p.audience,p.notes].join(" ").toLowerCase();
+ const hit=a=>a.reduce((n,k)=>n+(t.includes(k.toLowerCase())?1:0),0);
+ const pal=PALS.map(x=>({x,s:x.t.reduce((n,g)=>n+hit(KWTAGS[g]||[]),0)})).filter(o=>o.s>0).sort((a,b)=>b.s-a.s).slice(0,4).map(o=>o.x);
+ let st=STYLES.map(x=>({x,s:hit(KWSTYLE[x.id]||[])})).filter(o=>o.s>0).sort((a,b)=>b.s-a.s).slice(0,3).map(o=>o.x);
+ if(!st.length&&USESTYLE[p.usage])st=USESTYLE[p.usage].map(id=>STYLES.find(x=>x.id===id));
+ const cats=USEMAP[p.usage]||[];const sites=cats.length?ASSETS.filter(x=>x.c.some(c=>cats.includes(c))).slice(0,6):[];
+ return{pal,st,sites}}
+function recoPanel(p){const r=recommend(p);const h=`<h3>${T("依簡報推薦","Recommended for this brief")}</h3>`;
+ if(!r.pal.length&&!r.st.length&&!r.sites.length)return`<div class="panel">${h}<p class="sub">${T("填寫風格關鍵字或選擇類型，就會推薦配色、風格與素材網站。","Add style keywords or pick a type to get palettes, styles and sites.")}</p></div>`;
+ return`<div class="panel">${h}<p class="sub" style="font-size:13px">${T("以簡報文字比對標籤，不使用 AI。","Matched from your brief text by keywords, no AI involved.")}</p>
+${r.pal.length?`<div class="grid">${r.pal.map(x=>`<div class="card"><div class="strip" style="height:54px">${x.c.map(c=>sw(c)).join("")}</div><div class="row"><b style="font-size:13px">${tr(x.n)}</b><button class="btn sm" data-act="savepal" data-i="${x.id}">${T("存入","Save")}</button></div></div>`).join("")}</div>`:""}
+${r.st.length?`<div class="grid">${r.st.map(x=>`<div class="card"><div class="th ${x.cls}" style="${x.pal.map((c,k)=>"--c"+(k+1)+":"+c).join(";")}"><i></i></div><div class="row"><b style="font-size:13px">${tr(x.n)}</b><button class="btn sm" data-act="savestyle" data-i="${x.id}">${T("存入","Save")}</button></div></div>`).join("")}</div>`:""}
+${r.sites.length?`<div class="btns" style="margin-top:12px">${r.sites.map(x=>`<a class="btn sm" style="text-decoration:none" href="${esc(x.h)}" target="_blank" rel="noopener">${esc(x.n)} ↗</a>`).join("")}</div>`:""}</div>`}
+
+/* ---------- dashboard widgets ---------- */
+const WIDGETS=[
+{id:"ask",size:"s",n:["快問 Gemini","Quick ask"],r:()=>`<div class="search" style="margin:0"><input type="text" id="wask" placeholder="${T("輸入問題，Enter 送出","Ask, then Enter")}" aria-label="${T("問題","Question")}"><button class="btn pri" data-act="wask">${T("問","Ask")}</button></div><p class="sub" style="font-size:12px">${T("答案會顯示在 Gemini 頁。","The answer appears on the Gemini page.")}</p>`},
+{id:"board",size:"m",n:["目前專案","Current project"],r:()=>{const p=curProj();if(!p)return`<p class="sub">${T("尚無專案。","No project yet.")} <a href="#project">${T("建立專案","Create one")}</a></p>`;const pal=p.items.filter(i=>i.type==="palette").slice(-3);return`<div class="row"><b>${esc(p.name)}</b><span class="pill">${p.items.length}</span></div>${pal.map(i=>`<div class="strip" style="height:40px">${i.data.c.map(h=>sw(h)).join("")}</div>`).join("")||`<p class="sub">${T("還沒有存入配色。","No palettes saved yet.")}</p>`}<a href="#project">${T("開啟靈感板","Open board")} →</a>`}},
+{id:"colors",size:"m",n:["配色","Colors"],r:()=>{const k=(WI*3)%PALS.length;return[0,1,2].map(i=>PALS[(k+i)%PALS.length]).map(x=>`<div><div class="strip" style="height:54px">${x.c.map(h=>sw(h)).join("")}</div><div class="row" style="margin-top:4px"><b style="font-size:13px">${tr(x.n)}</b><button class="btn sm" data-act="savepal" data-i="${x.id}">${T("存入","Save")}</button></div></div>`).join("")+`<div class="btns"><button class="btn sm" data-act="wcyc">${T("換一批","Shuffle")}</button><a href="#colors">${T("更多配色","More")} →</a></div>`}},
+{id:"styles",size:"m",n:["風格範例","Styles"],r:()=>{const k=(WI*2)%STYLES.length;return`<div class="grid" style="margin-top:0;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${[0,1].map(i=>STYLES[(k+i)%STYLES.length]).map(x=>`<div><div class="th ${x.cls}" style="${x.pal.map((c,j)=>"--c"+(j+1)+":"+c).join(";")}"><i></i></div><div class="row" style="margin-top:4px"><b style="font-size:13px">${tr(x.n)}</b><button class="btn sm" data-act="savestyle" data-i="${x.id}">${T("存入","Save")}</button></div></div>`).join("")}</div><div class="btns"><button class="btn sm" data-act="wcyc">${T("換一批","Shuffle")}</button><a href="#styles">${T("更多風格","More")} →</a></div>`}},
+{id:"assets",size:"m",n:["素材搜尋","Asset search"],r:()=>{const q=Q.trim();const l=ASSETS.filter(x=>!ACAT.length||x.c.some(c=>ACAT.includes(c))).sort((a,b)=>state.favs.includes(b.n)-state.favs.includes(a.n)).slice(0,8);
+ return`<div class="chips" style="margin:0">${CATS.map(c=>chipBtn("ac",c,ACAT)).join("")}</div><div class="search" style="margin:0"><input type="search" id="wq" value="${esc(Q)}" placeholder="${T("關鍵字","Keyword")}" aria-label="${T("搜尋關鍵字","Search keyword")}"><button class="btn" data-act="wsearch">${T("套用","Apply")}</button></div><div class="btns">${l.map(x=>`<a class="btn sm" style="text-decoration:none" href="${esc(q&&x.u?x.u(q):x.h)}" target="_blank" rel="noopener">${esc(x.n)} ↗</a>`).join("")}</div><a href="#materials">${T("完整素材頁","Full asset page")} →</a>`}},
+{id:"fx",size:"s",n:["特效速查","Effect lookup"],r:()=>{const f=FX[WI%FX.length];return`<div class="demo ${f.cls}">${f.id==="f12"?`<span>${f.demo}</span>`:f.demo}</div><b>${tr(f.n)}</b><ul class="steps">${(state.lang==="zh"?f.z:f.e).map(x=>"<li>"+esc(x)+"</li>").join("")}</ul><div class="btns"><button class="btn sm" data-act="wcyc">${T("換一個","Next")}</button><button class="btn sm" data-act="savefx" data-i="${f.id}">${T("存入","Save")}</button></div>`}},
+{id:"note",size:"s",n:["快速筆記","Quick note"],r:()=>`<textarea id="wnote" rows="3" placeholder="${T("寫下想法，存入目前專案","Jot an idea for the current project")}" aria-label="${T("筆記","Note")}"></textarea><div class="btns"><button class="btn sm" data-act="wnote">${T("加入筆記","Add note")}</button></div>`},
+{id:"size",size:"s",n:["尺寸換算","Size converter"],r:()=>`<div class="form" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0"><div class="field"><label for="mmw">${T("寬 mm","W mm")}</label><input type="number" id="mmw" value="210" min="1"></div><div class="field"><label for="mmh">${T("高 mm","H mm")}</label><input type="number" id="mmh" value="297" min="1"></div><div class="field"><label for="mmd">dpi</label><input type="number" id="mmd" value="300" min="72"></div></div><b id="mmout"></b>`},
+{id:"contrast",size:"s",n:["對比度檢查","Contrast"],r:()=>`<div class="search" style="margin:0;align-items:center"><input type="color" id="cfg" value="${CFG}" aria-label="${T("文字色","Text color")}" style="width:48px;height:36px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"><input type="color" id="cbg" value="${CBG}" aria-label="${T("背景色","Background color")}" style="width:48px;height:36px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--surface)"></div><div id="cres">${contrastHtml(CFG,CBG)}</div>`}
+];
+function dashLayout(){if(!Array.isArray(state.dash))state.dash=[];WIDGETS.forEach(w=>{if(!state.dash.some(x=>x.id===w.id))state.dash.push({id:w.id,on:true,size:w.size})});state.dash=state.dash.filter(x=>WIDGETS.some(w=>w.id===x.id));return state.dash}
+function dashboard(mini){const L=dashLayout();const vis=L.filter(x=>x.on),hid=L.filter(x=>!x.on);const wn=id=>WIDGETS.find(w=>w.id===id);
+ const ctl=x=>DASHEDIT?`<span class="btns"><button class="btn sm" data-act="wmv" data-i="${x.id}" data-v="-1" aria-label="${T("往前","Earlier")}">←</button><button class="btn sm" data-act="wmv" data-i="${x.id}" data-v="1" aria-label="${T("往後","Later")}">→</button>${["s","m","l"].map(z=>`<button class="btn sm" data-act="wsize" data-i="${x.id}" data-v="${z}" aria-pressed="${x.size===z}">${z.toUpperCase()}</button>`).join("")}<button class="btn sm" data-act="whide" data-i="${x.id}" aria-label="${T("隱藏","Hide")}">✕</button></span>`:"";
+ return`<div class="row" style="flex-wrap:wrap"><h2>${T("我的工具","My tools")}</h2><div class="btns"><button class="btn sm" data-act="dedit" aria-pressed="${DASHEDIT}">${DASHEDIT?T("完成","Done"):T("編輯版面","Edit layout")}</button>${DASHEDIT?`<button class="btn sm" data-act="wreset">${T("還原預設","Reset")}</button>`:""}</div></div>
+<div class="dash${mini?" mini1":""}">${vis.map(x=>{const w=wn(x.id);return`<section class="widget w-${x.size}"${DASHEDIT?` draggable="true" data-wid="${x.id}"`:""}><div class="row"><h3>${tr(w.n)}</h3>${ctl(x)}</div>${w.r()}</section>`}).join("")}</div>
+${DASHEDIT&&hid.length?`<div class="panel"><h3>${T("已隱藏的工具","Hidden tools")}</h3><div class="btns">${hid.map(x=>`<button class="btn sm" data-act="wshow" data-i="${x.id}">＋ ${tr(wn(x.id).n)}</button>`).join("")}</div></div>`:""}`}
+V.tools=mini=>dashboard(true);
+
 /* ---------- mini window ---------- */
 function quickNote(D){const el=D.getElementById("qnote");const t=el&&el.value.trim();if(!t)return;const p=ensureProject();p.items.push({id:uid(),type:"note",data:{text:t}});save();el.value="";toast(T("已加入筆記","Note added"));render()}
 function renderMini(){if(!pip)return;const D=pip.document,r=D.getElementById("miniroot");if(!r)return;
- const tabs=[["ask","Gemini","Gemini"],["materials","素材","Assets"],["colors","配色","Colors"],["styles","風格","Styles"],["lookup","速查","Lookup"],["project","專案","Project"]];
+ const tabs=[["ask","Gemini","Gemini"],["tools","我的工具","My tools"],["materials","素材","Assets"],["colors","配色","Colors"],["styles","風格","Styles"],["lookup","速查","Lookup"],["project","專案","Project"]];
  const o=state.projects.map(p=>`<option value="${p.id}"${p.id===state.cur?" selected":""}>${esc(p.name)} (${p.items.length})</option>`).join("");
- r.innerHTML=`<div class="chips minitabs" style="margin:0">${tabs.map(t=>`<button class="chip" data-act="mtab" data-v="${t[0]}" aria-pressed="${MINI.tab===t[0]}">${T(t[1],t[2])}</button>`).join("")}</div>
+ r.innerHTML=`<div class="draghint" aria-hidden="true">↑ ${T("按住上方標題列即可拖曳視窗","Drag the title bar above to move this window")} ↑</div><div class="chips minitabs" style="margin:0">${tabs.map(t=>`<button class="chip" data-act="mtab" data-v="${t[0]}" aria-pressed="${MINI.tab===t[0]}">${T(t[1],t[2])}</button>`).join("")}</div>
 <div style="display:flex;gap:6px"><select id="projsel" data-bind="cur" style="flex:1;min-width:0" aria-label="${T("目前專案","Current project")}">${o||`<option value="">${T("尚無專案","No project yet")}</option>`}</select><input type="text" id="qnote" placeholder="${T("快速筆記，Enter 加入","Quick note, Enter to add")}" style="flex:2;min-width:0" aria-label="${T("快速筆記","Quick note")}"></div>${V[MINI.tab](true)}`;
  renderChat();drawGM(D);r.querySelectorAll("[data-mat]").forEach(el=>{const m=MATS.find(x=>x.id===el.dataset.mat);if(m)el.style.cssText=m.css});
  if(MINI.tab==="project")decorateBoard(r);if(D.getElementById("mmout"))calcMM(D)}
@@ -639,6 +699,7 @@ ${f("keywords",T("風格關鍵字（用逗號分隔）","Style keywords (comma s
 ${f("notes",T("備註","Notes"),true,true)}</div></div>
 <div class="panel"><h3>${T("產業分析範本","Industry analysis template")}</h3><p class="sub">${T("先用填寫的方式整理，之後可接 AI 自動產生。","Fill in by hand for now; AI generation can plug in later.")}</p><div class="form">
 ${f("rivals",T("競品與參考對象","Competitors and references"),true,true)}${f("trend",T("色彩與風格趨勢觀察","Color and style trends"),true,true)}${f("avoid",T("要避免的做法","What to avoid"),true,true)}</div></div>
+${recoPanel(p)}
 ${kw?`<div class="panel"><h3>${T("用關鍵字搜尋","Search by keywords")}</h3>${links(kw)}</div>`:""}
 <div class="panel"><div class="row" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>${T("靈感板","Board")} (${p.items.length})</h3><div class="btns"><a class="btn sm" style="text-decoration:none" href="#pitch">${T("產生提案頁","Pitch page")}</a><button class="btn sm" data-act="asepro">${T("匯出全部色票 ASE","Export all swatches (ASE)")}</button><button class="btn sm" data-act="exporttxt">${T("複製為文字","Copy as text")}</button><button class="btn sm" data-act="exportcss">${T("複製所有色票 CSS","Copy all palette CSS")}</button></div></div>
 ${p.items.length?"":`<p class="sub">${T("空的。到配色、素材、風格範例或速查頁面按「存入專案」。","Empty. Use Save on the Colors, Assets, Styles or Lookup pages.")}</p>`}
@@ -721,6 +782,18 @@ doc.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-act]");if(!b)return;const D=b.ownerDocument;const a=b.dataset.act,i=b.dataset.i,v=b.dataset.v;
   const pal=id=>PALS.find(p=>p.id===id);
   switch(a){
+   case"savekey":{const el=D.getElementById("aikey");AI.key=(el?el.value:AI.key).trim();if(!saveAI())storageOK=false;docs().forEach(d=>{const k=d.getElementById("keystat");if(k)k.textContent=keyStat();const e2=d.getElementById("aikey");if(e2)e2.value=AI.key});if(AI.key&&storageOK){toast(T("✓ API key 已儲存：","✓ API key saved: ")+maskKey());const dt=D.querySelector("details.set");if(dt)dt.open=false}else toast(AI.key?T("無法儲存，請檢查瀏覽器設定","Could not save. Check browser settings"):T("請先貼上 key","Paste a key first"));break}
+   case"startwatch":startWatch();break;
+   case"stopwatch":stopWatch();break;
+   case"dedit":DASHEDIT=!DASHEDIT;render();break;
+   case"wreset":state.dash=null;save();render();break;
+   case"whide":case"wshow":{const x=dashLayout().find(y=>y.id===i);x.on=a==="wshow";save();render();break}
+   case"wsize":{dashLayout().find(y=>y.id===i).size=v;save();render();break}
+   case"wmv":{const L=dashLayout();const k=L.findIndex(y=>y.id===i);const d=+v;let j=k+d;while(j>=0&&j<L.length&&!L[j].on)j+=d;if(j>=0&&j<L.length){[L[k],L[j]]=[L[j],L[k]];save();render()}break}
+   case"wcyc":WI++;render();break;
+   case"wsearch":Q=D.getElementById("wq").value;render();break;
+   case"wnote":{const el=D.getElementById("wnote");const t=el&&el.value.trim();if(!t)break;const p=ensureProject();p.items.push({id:uid(),type:"note",data:{text:t}});save();el.value="";toast(T("已加入筆記","Note added"));renderTop();break}
+   case"wask":{const el=D.getElementById("wask");const q=el&&el.value.trim();if(!q)break;el.value="";askGemini(q);if(D!==document){MINI.tab="ask";renderMini()}else location.hash="#ask";break}
    case"share":startShare(D.defaultView);break;
    case"stopshare":stopShare();break;
    case"lookscreen":case"lookcomp":case"lookcolor":{const ta=D.getElementById("askin");const q=ta?ta.value.trim():"";if(ta)ta.value="";lookScreen(a,q);break}
@@ -791,7 +864,7 @@ doc.addEventListener("input",ev=>{const t=ev.target;const D=t.ownerDocument;
   if(t.id==="gbase"||t.id==="gkind"){const base=D.getElementById("gbase").value.toUpperCase(),kind=D.getElementById("gkind").value;G={base,kind,c:genPalette(base,kind)};
     D.querySelector(".panel .strip").innerHTML=G.c.map(sw).join("");return}
   if(t.id==="mmw"||t.id==="mmh"||t.id==="mmd")return calcMM(D);
-  const bind=t.dataset&&t.dataset.bind;if(!bind||t.type==="checkbox")return;if(bind.startsWith("ai.")){AI[bind.slice(3)]=t.value;if(bind==="ai.soft")AI.softChosen=true;if(!saveAI())storageOK=false;docs().forEach(d=>{const e=d.getElementById("keystat");if(e)e.textContent=keyStat()});return}
+  const bind=t.dataset&&t.dataset.bind;if(!bind||t.type==="checkbox")return;if(bind.startsWith("ai.")){AI[bind.slice(3)]=bind==="ai.key"?t.value.trim():t.value;if(bind==="ai.soft")AI.softChosen=true;if(!saveAI())storageOK=false;docs().forEach(d=>{const e=d.getElementById("keystat");if(e)e.textContent=keyStat()});return}
   if(bind.startsWith("p.")){const p=curProj();if(p){p[bind.slice(2)]=t.value;save();if(bind==="p.name")renderTop()}}
 });
 doc.addEventListener("change",ev=>{const t=ev.target;if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("ai.")){AI[t.dataset.bind.slice(3)]=t.type==="checkbox"?t.checked:t.value;if(t.dataset.bind==="ai.soft")AI.softChosen=true;if(!saveAI())storageOK=false;docs().forEach(d=>{const e=d.getElementById("keystat");if(e)e.textContent=keyStat()});return}
@@ -802,13 +875,16 @@ doc.addEventListener("change",ev=>{const t=ev.target;if(t.dataset&&t.dataset.bin
   if(t.id==="exfile"&&t.files[0]){const u=URL.createObjectURL(t.files[0]);const im=new Image();im.onload=()=>{EX=extract(im);URL.revokeObjectURL(u);render()};im.onerror=()=>toast(T("無法讀取這張圖片","Could not read that image"));im.src=u}
   if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("p.")){const p=curProj();if(p){p[t.dataset.bind.slice(2)]=t.value;save()}}
 });
-doc.addEventListener("keydown",ev=>{const D=ev.target.ownerDocument;if(ev.key==="Enter"&&ev.target.id==="askin"&&!ev.shiftKey&&!ev.isComposing){ev.preventDefault();D.querySelector('[data-act="send"]').click();return}if(ev.key==="Enter"&&!ev.isComposing){if(ev.target.id==="q1")D.querySelector('[data-act="qsearch"]').click();if(ev.target.id==="q2")D.querySelector('[data-act="qsearch2"]').click();if(ev.target.id==="newname")D.querySelector('[data-act="newproj"]').click();if(ev.target.id==="qnote")quickNote(D)}});
+doc.addEventListener("keydown",ev=>{const D=ev.target.ownerDocument;if(ev.key==="Enter"&&ev.target.id==="askin"&&!ev.shiftKey&&!ev.isComposing){ev.preventDefault();D.querySelector('[data-act="send"]').click();return}if(ev.key==="Enter"&&!ev.isComposing){if(ev.target.id==="q1")D.querySelector('[data-act="qsearch"]').click();if(ev.target.id==="q2")D.querySelector('[data-act="qsearch2"]').click();if(ev.target.id==="newname")D.querySelector('[data-act="newproj"]').click();if(ev.target.id==="qnote")quickNote(D);if(ev.target.id==="aikey"){ev.preventDefault();D.querySelector('[data-act="savekey"]').click()}if(ev.target.id==="wask"){D.querySelector('[data-act="wask"]').click()}if(ev.target.id==="wq"){D.querySelector('[data-act="wsearch"]').click()}}});
   doc.addEventListener("dragstart",ev=>{const c=ev.target.closest&&ev.target.closest("[data-item]");if(!c)return;DRAG=c.dataset.item;ev.dataTransfer.effectAllowed="move";try{ev.dataTransfer.setData("text/plain",DRAG)}catch(e){}});
   doc.addEventListener("dragover",ev=>{const c=ev.target.closest&&ev.target.closest("[data-item]");if(!c||!DRAG)return;const p=curProj();const x=p.items.find(i=>i.id===DRAG),y=p.items.find(i=>i.id===c.dataset.item);if(x&&y&&x!==y&&x.type===y.type){ev.preventDefault();c.classList.add("dropt")}});
   doc.addEventListener("dragleave",ev=>{const c=ev.target.closest&&ev.target.closest("[data-item]");if(c)c.classList.remove("dropt")});
   doc.addEventListener("drop",ev=>{const c=ev.target.closest&&ev.target.closest("[data-item]");if(!c||!DRAG)return;ev.preventDefault();const p=curProj();const ai=p.items.findIndex(i=>i.id===DRAG),bi=p.items.findIndex(i=>i.id===c.dataset.item);DRAG=null;if(ai<0||bi<0||ai===bi||p.items[ai].type!==p.items[bi].type)return;const[m]=p.items.splice(ai,1);p.items.splice(bi,0,m);save();render()});
-  if(doc!==document)doc.addEventListener("click",ev=>{const l=ev.target.closest&&ev.target.closest('a[href^="#"]');if(l){ev.preventDefault();location.hash=l.getAttribute("href")}});
-  doc.addEventListener("dragend",()=>{DRAG=null;doc.querySelectorAll(".dropt").forEach(e=>e.classList.remove("dropt"))});
+  if(doc!==document)doc.addEventListener("click",ev=>{const l=ev.target.closest&&ev.target.closest('a[href^="#"]');if(l){ev.preventDefault();const h=l.getAttribute("href").slice(1);if(["ask","tools","materials","colors","styles","lookup","project"].includes(h)){MINI.tab=h;renderMini()}else location.hash="#"+h}});
+  doc.addEventListener("dragstart",ev=>{const w=DASHEDIT&&ev.target.closest&&ev.target.closest("[data-wid]");if(w){DRAGW=w.dataset.wid;ev.dataTransfer.effectAllowed="move";try{ev.dataTransfer.setData("text/plain",DRAGW)}catch(e){}}});
+  doc.addEventListener("dragover",ev=>{const w=ev.target.closest&&ev.target.closest("[data-wid]");if(w&&DRAGW&&w.dataset.wid!==DRAGW){ev.preventDefault();w.classList.add("dropt")}});
+  doc.addEventListener("drop",ev=>{const w=ev.target.closest&&ev.target.closest("[data-wid]");if(!w||!DRAGW)return;ev.preventDefault();const L=dashLayout();const a=L.findIndex(x=>x.id===DRAGW),b=L.findIndex(x=>x.id===w.dataset.wid);DRAGW=null;if(a<0||b<0||a===b)return;const[m]=L.splice(a,1);L.splice(b,0,m);save();render()});
+  doc.addEventListener("dragend",()=>{DRAG=null;DRAGW=null;doc.querySelectorAll(".dropt").forEach(e=>e.classList.remove("dropt"))});
 }
 bind(document);
 window.addEventListener("storage",e=>{if(e.key===AIKEY){loadAI();docs().forEach(d=>{const el=d.getElementById("aikey");if(el)el.value=AI.key;const k=d.getElementById("keystat");if(k)k.textContent=keyStat()})}});
