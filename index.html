@@ -207,6 +207,8 @@ canvas{max-width:100%}
 .widget.dropt{outline:2px dashed var(--accent2)}
 .w-s{grid-column:span 1}.w-m{grid-column:span 2}.w-l{grid-column:span 3}
 .dash.mini1{grid-template-columns:1fr}.dash.mini1>.widget{grid-column:auto}
+.checker{border-radius:10px;overflow:hidden;background:conic-gradient(#ccc 25%,#eee 0 50%,#ccc 0 75%,#eee 0) 0 0/16px 16px;display:flex;justify-content:center;min-height:120px}
+.checker canvas{max-height:70vh;width:auto;max-width:100%;height:auto}
 .draghint{display:flex;justify-content:center;gap:8px;font-size:11px;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:3px 8px;letter-spacing:.04em}
 @media (max-width:1180px){.dash{grid-template-columns:repeat(2,minmax(0,1fr))}.w-l{grid-column:span 2}}
 @media (max-width:700px){.dash{grid-template-columns:1fr}.w-m,.w-l{grid-column:auto}}
@@ -379,6 +381,7 @@ const TODO=[
 ["真實素材圖片串接（Unsplash、Pexels、Pixabay 需 API key）","Real image results from Unsplash, Pexels, Pixabay (needs API keys)","api"],
 ["雲端同步與登入，跨裝置存取專案與面板版面","Cloud sync and login for projects and dashboard layout across devices","server"],
 ["範例庫擴充：獲獎作品資料庫與標註「為什麼好」","Expand the reference library with award-winning work and 'why it works' notes","data"],
+["神經網路風格轉換（目前為本機濾鏡，不需下載模型）","Neural style transfer (currently local filters, no model download)","next"],
 ["Procreate 原生 .swatches 匯出（目前提供 ASE 與 PNG 色票圖，Procreate 可從相片建立色票）","Native Procreate .swatches export (ASE and PNG strips available now)","next"],
 ["以 Gemini 強化專案推薦（目前為關鍵字比對）","Gemini-powered project recommendations (currently keyword matching)","api"]
 ];
@@ -455,7 +458,7 @@ const cssVars=c=>":root{\n"+c.map((h,i)=>"  --c"+(i+1)+": "+h+";").join("\n")+"\
 function links(q){const s=q.trim();if(!s)return"";return'<div class="links">'+PLAT.map(p=>'<a href="'+esc(p[3](s))+'" target="_blank" rel="noopener"><b>'+p[0]+'</b><small>'+tr([p[1],p[2]])+' ↗</small></a>').join("")+"</div>"}
 
 /* ---------- views ---------- */
-const NAV=[["home","首頁","Home"],["colors","配色","Colors"],["materials","素材","Assets"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["ask","問 Gemini","Ask Gemini"],["project","專案","Projects"],["todo","待辦","Roadmap"]];
+const NAV=[["home","首頁","Home"],["colors","配色","Colors"],["materials","素材","Assets"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["imgtool","圖片工具","Image tools"],["ask","問 Gemini","Ask Gemini"],["project","專案","Projects"],["todo","待辦","Roadmap"]];
 function renderNav(){const r=route();document.getElementById("nav").innerHTML=NAV.map(n=>'<a href="#'+n[0]+'"'+(r===n[0]?' aria-current="page"':"")+">"+T(n[1],n[2])+"</a>").join("");
   document.getElementById("foot").textContent=T("資料存在這個瀏覽器，換裝置不會同步。","Data lives in this browser and does not sync across devices.");
   document.title=T("畫室資料庫","Atelier Library");document.documentElement.lang=state.lang==="zh"?"zh-Hant":"en"}
@@ -643,6 +646,100 @@ function dashboard(mini){const L=dashLayout();const vis=L.filter(x=>x.on),hid=L.
 ${DASHEDIT&&hid.length?`<div class="panel"><h3>${T("已隱藏的工具","Hidden tools")}</h3><div class="btns">${hid.map(x=>`<button class="btn sm" data-act="wshow" data-i="${x.id}">＋ ${tr(wn(x.id).n)}</button>`).join("")}</div></div>`:""}`}
 V.tools=mini=>dashboard(true);
 
+/* ---------- image tools: background removal + style filters ---------- */
+let IT={img:null,mode:"none",ai:null,bg:null,tol:28,feather:1,style:"none",amt:100,pal:"auto",res:null,t:null};
+const SF=[["none","不套用","None"],["grain","顆粒噴槍","Grainy airbrush"],["halftone","半調網點","Halftone"],["pixel","像素藝術","Pixel art"],["riso","Risograph 雙色","Riso duotone"],["line","線稿塗鴉","Line doodle"],["gouache","厚塗水粉","Gouache"],["water","日系水彩","Watercolor"],["retro","復古海報","Retro poster"],["neon","賽博霓虹","Cyber neon"],["gmap","套用配色（漸層對應）","Palette gradient map"]];
+const SFPAL={retro:"p2",neon:"p3",riso:null,gmap:"p1"};
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+function newCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c}
+function fitCanvas(im,max){const k=Math.min(1,max/Math.max(im.naturalWidth||im.width,im.naturalHeight||im.height));const c=newCanvas(Math.round((im.naturalWidth||im.width)*k),Math.round((im.naturalHeight||im.height)*k));c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c}
+function cornerBg(c){const x=c.getContext("2d"),w=c.width,h=c.height;const pts=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(p=>x.getImageData(p[0],p[1],1,1).data);return[0,1,2].map(i=>Math.round(pts.reduce((a,p)=>a+p[i],0)/4))}
+function colorCutCanvas(src,bg,tol,feather){const w=src.width,h=src.height,out=newCanvas(w,h),x=out.getContext("2d");x.drawImage(src,0,0);const id=x.getImageData(0,0,w,h),d=id.data;
+ const thr=tol*4.41,thr2=thr*thr;const near=i=>{const a=d[i]-bg[0],b=d[i+1]-bg[1],c=d[i+2]-bg[2];return a*a+b*b+c*c<=thr2};
+ const m=new Uint8Array(w*h),st=[];const push=q=>{if(!m[q]&&near(q*4)){m[q]=1;st.push(q)}};
+ for(let i=0;i<w;i++){push(i);push((h-1)*w+i)}for(let j=0;j<h;j++){push(j*w);push(j*w+w-1)}
+ while(st.length){const q=st.pop(),xx=q%w,yy=(q/w)|0;if(xx>0)push(q-1);if(xx<w-1)push(q+1);if(yy>0)push(q-w);if(yy<h-1)push(q+w)}
+ let a=new Float32Array(w*h);for(let i=0;i<a.length;i++)a[i]=m[i]?0:255;
+ for(let pass=0;pass<feather;pass++){const t=new Float32Array(a.length);for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){let s=0,n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=xx+dx,Y=y+dy;if(X>=0&&X<w&&Y>=0&&Y<h){s+=a[Y*w+X];n++}}t[y*w+xx]=s/n}a=t}
+ for(let i=0;i<a.length;i++)d[i*4+3]=Math.min(d[i*4+3],a[i]);x.putImageData(id,0,0);return out}
+function gradMapData(d,colors){const st=colors.map(hex2rgb).sort((a,b)=>(a[0]*.299+a[1]*.587+a[2]*.114)-(b[0]*.299+b[1]*.587+b[2]*.114));const n=st.length-1;
+ for(let i=0;i<d.length;i+=4){const l=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)/255*n;const a=Math.min(n-1,Math.floor(l)),f=l-a;for(let c=0;c<3;c++)d[i+c]=st[a][c]+(st[a+1][c]-st[a][c])*f}}
+function kuwahara(d,w,h,r){const out=new Uint8ClampedArray(d.length),lum=new Float32Array(w*h);for(let i=0;i<w*h;i++)lum[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let best=1e12,br=0,bg=0,bb=0;
+  for(let q=0;q<4;q++){const x0=q%2?x:x-r,x1=q%2?x+r:x,y0=q<2?y-r:y,y1=q<2?y:y+r;let n=0,s=0,s2=0,sr=0,sg=0,sb=0;
+   for(let yy=Math.max(0,y0);yy<=Math.min(h-1,y1);yy++)for(let xx=Math.max(0,x0);xx<=Math.min(w-1,x1);xx++){const p=yy*w+xx,l=lum[p];n++;s+=l;s2+=l*l;sr+=d[p*4];sg+=d[p*4+1];sb+=d[p*4+2]}
+   if(!n)continue;const mm=s/n,v=s2/n-mm*mm;if(v<best){best=v;br=sr/n;bg=sg/n;bb=sb/n}}
+  const o=(y*w+x)*4;out[o]=br;out[o+1]=bg;out[o+2]=bb;out[o+3]=d[o+3]}
+ return out}
+function posterize(d,levels){const k=255/(levels-1);for(let i=0;i<d.length;i+=4)for(let c=0;c<3;c++)d[i+c]=Math.round(d[i+c]/k)*k}
+function addNoise(d,amp){for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*amp;d[i]+=n;d[i+1]+=n;d[i+2]+=n}}
+function styleCanvas(cv,style,amt,palIds){const w=cv.width,h=cv.height,out=newCanvas(w,h),x=out.getContext("2d");x.drawImage(cv,0,0);
+ if(style==="none"||amt<=0)return out;
+ let id=x.getImageData(0,0,w,h),d=id.data;const orig=new Uint8ClampedArray(d);
+ const pal=palIds||(SFPAL[style]?PALS.find(p=>p.id===SFPAL[style]).c:null);
+ if(style==="grain"){for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*80;const l=(d[i]+d[i+1]+d[i+2])/3;for(let c=0;c<3;c++)d[i+c]=l+(d[i+c]-l)*1.15+n}}
+ else if(style==="halftone"||style==="pixel"){
+  const t=newCanvas(w,h),tx=t.getContext("2d");
+  if(style==="halftone"){const cell=Math.max(6,Math.round(w/110));let hasA=false;for(let i=3;i<d.length;i+=4*97)if(d[i]<250){hasA=true;break}
+   if(!hasA){tx.fillStyle="#F6EFE0";tx.fillRect(0,0,w,h)}
+   for(let cy=0;cy<h;cy+=cell)for(let cx=0;cx<w;cx+=cell){let r=0,g=0,b=0,a=0,n=0;for(let yy=cy;yy<Math.min(h,cy+cell);yy++)for(let xx=cx;xx<Math.min(w,cx+cell);xx++){const o=(yy*w+xx)*4;r+=d[o];g+=d[o+1];b+=d[o+2];a+=d[o+3];n++}
+    r/=n;g/=n;b/=n;a/=n;if(a<90)continue;const l=(r*.299+g*.587+b*.114)/255;const rad=cell*.72*Math.sqrt(1-l*.85);tx.fillStyle="rgb("+Math.min(255,r*1.1)+","+Math.min(255,g*1.1)+","+Math.min(255,b*1.1)+")";tx.beginPath();tx.arc(cx+cell/2,cy+cell/2,rad,0,7);tx.fill()}}
+  else{const b=Math.max(4,Math.round(w/90));const sm=newCanvas(Math.max(1,Math.round(w/b)),Math.max(1,Math.round(h/b)));sm.getContext("2d").drawImage(cv,0,0,sm.width,sm.height);
+   if(pal){const sx=sm.getContext("2d"),sd=sx.getImageData(0,0,sm.width,sm.height),q=sd.data,P=pal.map(hex2rgb);for(let i=0;i<q.length;i+=4){let bi=0,bd=1e9;P.forEach((c,k)=>{const dd=(c[0]-q[i])**2+(c[1]-q[i+1])**2+(c[2]-q[i+2])**2;if(dd<bd){bd=dd;bi=k}});q[i]=P[bi][0];q[i+1]=P[bi][1];q[i+2]=P[bi][2]}sx.putImageData(sd,0,0)}
+   else{const sx=sm.getContext("2d"),sd=sx.getImageData(0,0,sm.width,sm.height);posterize(sd.data,5);sx.putImageData(sd,0,0)}
+   tx.imageSmoothingEnabled=false;tx.drawImage(sm,0,0,w,h)}
+  d=tx.getImageData(0,0,w,h).data;
+  if(style==="pixel")for(let i=3;i<d.length;i+=4)d[i]=orig[i]}
+ else if(style==="riso"){gradMapData(d,pal||["#12206E","#0077FF","#FF4F81","#F6EFE0"]);addNoise(d,22)}
+ else if(style==="line"){const lum=new Float32Array(w*h);for(let i=0;i<w*h;i++)lum[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const o=(y*w+xx)*4;let e=0;if(xx>0&&y>0&&xx<w-1&&y<h-1){const p=y*w+xx;const gx=-lum[p-w-1]-2*lum[p-1]-lum[p+w-1]+lum[p-w+1]+2*lum[p+1]+lum[p+w+1];const gy=-lum[p-w-1]-2*lum[p-w]-lum[p-w+1]+lum[p+w-1]+2*lum[p+w]+lum[p+w+1];e=Math.sqrt(gx*gx+gy*gy)}
+   const sl=Math.max(0,Math.min(1,(e-40)/90));for(let c=0;c<3;c++){const base=orig[o+c]*.32+255*.68;d[o+c]=base*(1-sl)+27*sl}}}
+ else if(style==="gouache"){const k=kuwahara(d,w,h,4);for(let i=0;i<d.length;i++)d[i]=k[i];for(let i=0;i<d.length;i+=4)for(let c=0;c<3;c++)d[i+c]=(d[i+c]-128)*1.12+128}
+ else if(style==="water"){const k=kuwahara(d,w,h,2);for(let i=0;i<d.length;i++)d[i]=k[i];posterize(d,7);for(let i=0;i<d.length;i+=4){const n=1-Math.random()*.06;for(let c=0;c<3;c++)d[i+c]=Math.min(255,d[i+c]*.9*n+28)}}
+ else if(style==="retro"){posterize(d,5);gradMapData(d,pal);addNoise(d,18)}
+ else if(style==="neon"){for(let i=0;i<d.length;i+=4)for(let c=0;c<3;c++)d[i+c]=(d[i+c]-128)*1.3+128;gradMapData(d,pal)}
+ else if(style==="gmap"){gradMapData(d,palIds||(G?G.c:PALS[0].c))}
+ const k=Math.min(100,amt)/100;
+ for(let i=0;i<d.length;i+=4){for(let c=0;c<3;c++)id.data[i+c]=orig[i+c]+(d[i+c]-orig[i+c])*k;id.data[i+3]=orig[i+3]}
+ if(id.data!==d){/* d may be a copy from the canvas path */}
+ x.putImageData(id,0,0);return out}
+function itPalette(){if(IT.pal==="auto")return null;if(IT.pal==="gen")return G?G.c:null;const p=PALS.find(x=>x.id===IT.pal);return p?p.c:null}
+function itBase(){if(!IT.img)return null;if(IT.mode==="color")return colorCutCanvas(IT.img,IT.bg||cornerBg(IT.img),IT.tol,IT.feather);if(IT.mode==="ai"&&IT.ai)return IT.ai;return IT.img}
+function drawIT(D){const cv=D.getElementById("itcv");if(!cv||!IT.img)return;const st=D.getElementById("itstat");if(st&&!st.dataset.busy)st.textContent="";
+ const res=styleCanvas(itBase(),IT.style,IT.amt,itPalette());IT.res=res;cv.width=res.width;cv.height=res.height;cv.getContext("2d").drawImage(res,0,0);cv.style.display="block"}
+function schedIT(D){clearTimeout(IT.t);IT.t=setTimeout(()=>drawIT(D),90)}
+let BGM=null;
+async function loadBgModel(set){if(BGM)return BGM;
+ set(T("載入函式庫…","Loading library…"));
+ const tf=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2");
+ tf.env.allowLocalModels=false;
+ const prog=p=>{if(p.status==="progress"&&p.file&&/\.onnx$/.test(p.file))set(T("下載模型 ","Downloading model ")+Math.round(p.progress)+"%")};
+ const model=await tf.AutoModel.from_pretrained("briaai/RMBG-1.4",{dtype:"q8",device:"wasm",config:{model_type:"custom"},progress_callback:prog});
+ const processor=await tf.AutoProcessor.from_pretrained("briaai/RMBG-1.4",{config:{do_normalize:true,do_pad:false,do_rescale:true,do_resize:true,image_mean:[.5,.5,.5],feature_extractor_type:"ImageFeatureExtractor",image_std:[1,1,1],resample:2,rescale_factor:.00392156862745098,size:{width:1024,height:1024}}});
+ BGM={tf,model,processor};return BGM}
+async function aiCut(src,set){const M=await loadBgModel(set);set(T("運算中…","Processing…"));
+ const image=await M.tf.RawImage.fromURL(src.toDataURL("image/png"));
+ const{pixel_values}=await M.processor(image);const{output}=await M.model({input:pixel_values});
+ const mask=await M.tf.RawImage.fromTensor(output[0].mul(255).to("uint8")).resize(image.width,image.height);
+ const out=newCanvas(src.width,src.height),x=out.getContext("2d");x.drawImage(src,0,0);const id=x.getImageData(0,0,out.width,out.height);
+ for(let i=0;i<out.width*out.height;i++)id.data[i*4+3]=mask.data[i];x.putImageData(id,0,0);return out}
+function setITImage(c){IT.img=fitCanvas(c,1024);IT.mode="none";IT.ai=null;IT.bg=null;IT.res=null;render()}
+V.imgtool=()=>{const p=curProj();const imgs=p?p.items.filter(i=>i.type==="image"):[];const has=!!IT.img;
+ const sl=(id,label,min,max,val)=>`<div class="field" style="min-width:160px"><label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" value="${val}"></div>`;
+ return`<h2>${T("圖片工具","Image tools")}</h2><p class="sub">${T("去背與風格濾鏡都在你的瀏覽器內處理，圖片不會上傳。","Background removal and style filters run in your browser. Images are never uploaded.")}</p>
+<div class="panel"><div class="search" style="margin:0"><input type="file" id="itfile" accept="image/*" aria-label="${T("選擇圖片","Choose image")}">${imgs.length?`<select id="itproj" aria-label="${T("從專案圖片載入","Load from project")}"><option value="">${T("從專案圖片載入…","Load from project…")}</option>${imgs.map(i=>`<option value="${i.id}">${esc(i.data.name)}</option>`).join("")}</select>`:""}</div></div>
+<div class="panel"><div class="checker"><canvas id="itcv" data-act="itpick" style="display:${has?"block":"none"}"></canvas>${has?"":`<p class="sub" style="padding:36px;text-align:center">${T("請先選擇圖片","Choose an image first")}</p>`}</div><p id="itstat" class="sub" style="margin-top:8px;font-size:13px"></p></div>
+<div class="panel"><h3>${T("去背","Background removal")}</h3>
+<div class="chips" style="margin-top:8px"><button class="chip" data-act="itmode" data-v="none" aria-pressed="${IT.mode==="none"}">${T("不去背","Off")}</button><button class="chip" data-act="itmode" data-v="color" aria-pressed="${IT.mode==="color"}">${T("純色背景去除","Solid background")}</button><button class="chip" data-act="itmode" data-v="ai" aria-pressed="${IT.mode==="ai"}"${IT.ai?"":" disabled"}>${T("AI 結果","AI result")}</button></div>
+<div class="form" style="margin-top:10px">${sl("ittol",T("容許色差","Tolerance"),0,80,IT.tol)}${sl("itfeather",T("邊緣柔化","Edge feather"),0,6,IT.feather)}</div>
+<p class="sub" style="font-size:13px">${T("純色背景模式：預設取四個角的顏色為背景，也可以直接點圖片選取背景色。立即運算，不需下載模型，適合純色底的插畫。","Solid mode samples the corner colors by default, or click the image to pick the background. Instant, no model download. Best for flat-color backdrops.")}</p>
+<div class="btns" style="margin-top:8px"><button class="btn pri" data-act="itai">${T("AI 去背（首次需下載約 40 MB 模型）","AI removal (first run downloads ~40 MB)")}</button></div>
+<p class="sub" style="font-size:12px;margin-top:6px">${T("AI 去背使用 Hugging Face 的 briaai/RMBG-1.4，授權為 CC BY-NC 4.0，僅限非商業使用。接案商用請改用純色去背或自行取得授權的工具。","AI removal uses briaai/RMBG-1.4 from Hugging Face, licensed CC BY-NC 4.0 (non-commercial only). For client work use the solid mode or a tool you are licensed for.")}</p></div>
+<div class="panel"><h3>${T("風格濾鏡","Style filters")}</h3><p class="sub" style="font-size:13px">${T("以本機運算把圖片轉成風格範例中的視覺效果，不需下載模型。","Converts your image toward the looks in the style library, computed locally with no model download.")}</p>
+<div class="form" style="margin-top:8px"><div class="field"><label for="itstyle">${T("風格","Style")}</label><select id="itstyle">${SF.map(f=>`<option value="${f[0]}"${IT.style===f[0]?" selected":""}>${T(f[1],f[2])}</option>`).join("")}</select></div>
+<div class="field"><label for="itpal">${T("配色","Palette")}</label><select id="itpal"><option value="auto"${IT.pal==="auto"?" selected":""}>${T("依風格預設","Style default")}</option>${G?`<option value="gen"${IT.pal==="gen"?" selected":""}>${T("生成配色","Generated palette")}</option>`:""}${PALS.map(x=>`<option value="${x.id}"${IT.pal===x.id?" selected":""}>${tr(x.n)}</option>`).join("")}</select></div>${sl("itamt",T("強度","Strength"),0,100,IT.amt)}</div></div>
+<div class="btns"><button class="btn pri" data-act="itsave">${T("存入專案圖片","Save to project")}</button><button class="btn" data-act="itdl">${T("下載 PNG","Download PNG")}</button><button class="btn" data-act="itreset">${T("重設","Reset")}</button></div>`};
+
 /* ---------- mini window ---------- */
 function quickNote(D){const el=D.getElementById("qnote");const t=el&&el.value.trim();if(!t)return;const p=ensureProject();p.items.push({id:uid(),type:"note",data:{text:t}});save();el.value="";toast(T("已加入筆記","Note added"));render()}
 function renderMini(){if(!pip)return;const D=pip.document,r=D.getElementById("miniroot");if(!r)return;
@@ -744,7 +841,7 @@ V.todo=()=>{const lab={next:["下一步","Next"],api:["需串 API","Needs API"],
 /* ---------- render ---------- */
 function render(){renderNav();renderTop();document.getElementById("view").innerHTML=V[route()]();
   document.querySelectorAll("[data-mat]").forEach(el=>{const m=MATS.find(x=>x.id===el.dataset.mat);if(m)el.style.cssText=m.css});
-  const mm=document.getElementById("mmout");if(mm)calcMM(document);if(route()==="ask")renderChat();if(route()==="project")decorateBoard(document.getElementById("view"));drawGM(document);renderMini()}
+  const mm=document.getElementById("mmout");if(mm)calcMM(document);if(route()==="ask")renderChat();if(route()==="project")decorateBoard(document.getElementById("view"));drawGM(document);if(route()==="imgtool")drawIT(document);renderMini()}
 function calcMM(D){const w=+D.getElementById("mmw").value,h=+D.getElementById("mmh").value,d=+D.getElementById("mmd").value;
   D.getElementById("mmout").textContent=(w>0&&h>0&&d>0)?Math.round(w/25.4*d)+" × "+Math.round(h/25.4*d)+" px":"—"}
 
@@ -794,6 +891,12 @@ doc.addEventListener("click",async ev=>{
    case"wsearch":Q=D.getElementById("wq").value;render();break;
    case"wnote":{const el=D.getElementById("wnote");const t=el&&el.value.trim();if(!t)break;const p=ensureProject();p.items.push({id:uid(),type:"note",data:{text:t}});save();el.value="";toast(T("已加入筆記","Note added"));renderTop();break}
    case"wask":{const el=D.getElementById("wask");const q=el&&el.value.trim();if(!q)break;el.value="";askGemini(q);if(D!==document){MINI.tab="ask";renderMini()}else location.hash="#ask";break}
+   case"itmode":IT.mode=v;render();break;
+   case"itreset":IT.mode="none";IT.ai=null;IT.bg=null;IT.style="none";IT.amt=100;IT.pal="auto";IT.tol=28;IT.feather=1;render();break;
+   case"itpick":{if(IT.mode!=="color"||!IT.img)break;const r=b.getBoundingClientRect();const px=Math.max(0,Math.min(IT.img.width-1,Math.floor((ev.clientX-r.left)/r.width*IT.img.width))),py=Math.max(0,Math.min(IT.img.height-1,Math.floor((ev.clientY-r.top)/r.height*IT.img.height)));const q=IT.img.getContext("2d").getImageData(px,py,1,1).data;IT.bg=[q[0],q[1],q[2]];drawIT(D);break}
+   case"itai":{if(!IT.img){toast(T("請先選擇圖片","Choose an image first"));break}const st=D.getElementById("itstat");const set=m=>{const e=D.getElementById("itstat");if(e){e.dataset.busy="1";e.textContent=m}};try{set(T("準備中…","Preparing…"));IT.ai=await aiCut(IT.img,set);IT.mode="ai";render();toast(T("AI 去背完成","AI removal done"))}catch(e){console.error(e);set(T("AI 去背失敗（可能無法連到 Hugging Face 或瀏覽器記憶體不足）：","AI removal failed (Hugging Face unreachable or out of memory): ")+(e&&e.message||e))}break}
+   case"itsave":{if(!IT.res){toast(T("請先選擇圖片","Choose an image first"));break}const c=fitCanvas(IT.res,560);let u=c.toDataURL("image/webp",.85);if(!u.startsWith("data:image/webp"))u=c.toDataURL("image/png");addItem("image",{src:u,name:(IT.mode!=="none"?"cutout":"edited")+"-"+SF.find(f=>f[0]===IT.style)[1]});break}
+   case"itdl":{if(!IT.res){toast(T("請先選擇圖片","Choose an image first"));break}IT.res.toBlob(bl=>dl("image-tool.png",bl),"image/png");break}
    case"share":startShare(D.defaultView);break;
    case"stopshare":stopShare();break;
    case"lookscreen":case"lookcomp":case"lookcolor":{const ta=D.getElementById("askin");const q=ta?ta.value.trim():"";if(ta)ta.value="";lookScreen(a,q);break}
@@ -861,6 +964,7 @@ doc.addEventListener("click",async ev=>{
 doc.addEventListener("input",ev=>{const t=ev.target;const D=t.ownerDocument;
   if(t.id==="cfg"||t.id==="cbg"){CFG=D.getElementById("cfg").value;CBG=D.getElementById("cbg").value;D.getElementById("cres").innerHTML=contrastHtml(CFG,CBG);return}
   if(t.id==="gmamt"){GMAMT=+t.value;drawGM(D);return}
+  if(t.id==="ittol"||t.id==="itfeather"||t.id==="itamt"){IT[t.id==="ittol"?"tol":t.id==="itamt"?"amt":"feather"]=+t.value;schedIT(D);return}
   if(t.id==="gbase"||t.id==="gkind"){const base=D.getElementById("gbase").value.toUpperCase(),kind=D.getElementById("gkind").value;G={base,kind,c:genPalette(base,kind)};
     D.querySelector(".panel .strip").innerHTML=G.c.map(sw).join("");return}
   if(t.id==="mmw"||t.id==="mmh"||t.id==="mmd")return calcMM(D);
@@ -870,6 +974,10 @@ doc.addEventListener("input",ev=>{const t=ev.target;const D=t.ownerDocument;
 doc.addEventListener("change",ev=>{const t=ev.target;if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("ai.")){AI[t.dataset.bind.slice(3)]=t.type==="checkbox"?t.checked:t.value;if(t.dataset.bind==="ai.soft")AI.softChosen=true;if(!saveAI())storageOK=false;docs().forEach(d=>{const e=d.getElementById("keystat");if(e)e.textContent=keyStat()});return}
   if(t.dataset&&t.dataset.bind==="cur"){state.cur=t.value;confirmDel=false;save();render()}
   if(t.id==="gmpal"){GMSEL=t.value;drawGM(t.ownerDocument)}
+  if(t.id==="itstyle"){IT.style=t.value;drawIT(t.ownerDocument)}
+  if(t.id==="itpal"){IT.pal=t.value;drawIT(t.ownerDocument)}
+  if(t.id==="itproj"&&t.value){const it=curProj().items.find(x=>x.id===t.value);const im=new Image();im.onload=()=>setITImage(im);im.src=it.data.src}
+  if(t.id==="itfile"&&t.files[0]){loadImgFile(t.files[0]).then(setITImage).catch(()=>toast(T("無法讀取這張圖片","Could not read that image")))}
   if(t.id==="gmfile"&&t.files[0]){loadImgFile(t.files[0]).then(im=>{GMIMG=im;render()}).catch(()=>toast(T("無法讀取這張圖片","Could not read that image")))}
   if(t.id==="boardimg"&&t.files.length){const p=ensureProject();const fs=[...t.files];(async()=>{for(const f of fs){try{p.items.push({id:uid(),type:"image",data:{src:await fileToThumb(f),name:f.name}})}catch(e){toast(T("無法讀取圖片 ","Could not read ")+f.name)}}save();render()})()}
   if(t.id==="exfile"&&t.files[0]){const u=URL.createObjectURL(t.files[0]);const im=new Image();im.onload=()=>{EX=extract(im);URL.revokeObjectURL(u);render()};im.onerror=()=>toast(T("無法讀取這張圖片","Could not read that image"));im.src=u}
