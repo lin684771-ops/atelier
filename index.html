@@ -161,7 +161,8 @@ details.set{margin-top:12px}
 details.set summary{cursor:pointer;color:var(--muted);font-size:13px}
 .minitabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
 .minitabs .chip{white-space:nowrap}
-.mini{padding:12px;display:flex;flex-direction:column;gap:10px}
+details.more>summary{list-style:none;cursor:pointer}details.more>summary::-webkit-details-marker{display:none}
+.mini{height:100vh;box-sizing:border-box;padding:12px;display:flex;flex-direction:column;gap:10px}
 .alinks{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-top:14px}
 .alink{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px;text-decoration:none;color:var(--ink);min-width:0}
 .alink:hover{border-color:var(--accent2)}
@@ -575,8 +576,10 @@ V.ask=mini=>`${mini?"":`<h2>${T("問 Gemini","Ask Gemini")}</h2><p class="sub">$
 
 /* ---------- screen guidance (on demand) ---------- */
 function softInfo(){return AI.soft==="auto"?T("請先從畫面判斷使用者正在用的軟體。","First identify which software is on screen. "):T("使用者使用的軟體：","Software in use: ")+AI.soft+(AI.ver?"（"+AI.ver+"）":"")+(state.lang==="zh"?"。":". ")}
-function shareHtml(){return CAP.stream?`<span class="badge free">● ${T("分享中","Sharing")}</span><button class="btn sm pri" data-act="lookscreen">${T("看畫面並指導","Look and guide")}</button><button class="btn sm" data-act="lookcomp">${T("評論構圖","Composition")}</button><button class="btn sm" data-act="lookcolor">${T("檢視配色","Colors")}</button>${WATCH.on?`<button class="btn sm" data-act="stopwatch" aria-pressed="true">⏹ ${T("停止自動觀察","Stop watching")} (${WATCH.count}/10)</button>`:`<button class="btn sm" data-act="startwatch" title="${T("每 20 秒檢查一次，畫面有變化且停止操作後才送出，最多 10 次","Checks every 20 s and sends only after the screen changed and settled, up to 10 times")}">${T("自動觀察","Auto watch")}</button>`}<button class="btn sm" data-act="stopshare">${T("停止分享","Stop")}</button>`:`<button class="btn sm" data-act="share">${T("分享畫面","Share screen")}</button><span class="sub" style="font-size:12px">${T("選擇設計軟體視窗。只有按下按鈕時才會擷取並傳送。","Pick your design app window. A frame is sent only when you press a button.")}</span>`}
-function renderShare(){docs().forEach(d=>{const e=d.getElementById("shbar");if(e)e.innerHTML=shareHtml()})}
+function shareHtml(mini){return mini?shareHtmlMini():shareHtmlMain()}
+function shareHtmlMini(){return CAP.stream?`<span class="badge free">● ${T("分享中","Sharing")}</span><button class="btn sm pri" data-act="lookscreen">${T("看畫面並指導","Look and guide")}</button><details class="more"><summary class="btn sm">${T("更多","More")}</summary><div class="btns" style="margin-top:6px"><button class="btn sm" data-act="lookcomp">${T("評論構圖","Composition")}</button><button class="btn sm" data-act="lookcolor">${T("檢視配色","Colors")}</button>${WATCH.on?`<button class="btn sm" data-act="stopwatch" aria-pressed="true">${T("停止自動觀察","Stop watching")} (${WATCH.count}/10)</button>`:`<button class="btn sm" data-act="startwatch">${T("自動觀察","Auto watch")}</button>`}</div></details><button class="btn sm" data-act="stopshare">${T("停止","Stop")}</button>`:`<button class="btn sm pri" data-act="share">${T("分享畫面","Share screen")}</button>`}
+function shareHtmlMain(){return CAP.stream?`<span class="badge free">● ${T("分享中","Sharing")}</span><button class="btn sm pri" data-act="lookscreen">${T("看畫面並指導","Look and guide")}</button><button class="btn sm" data-act="lookcomp">${T("評論構圖","Composition")}</button><button class="btn sm" data-act="lookcolor">${T("檢視配色","Colors")}</button>${WATCH.on?`<button class="btn sm" data-act="stopwatch" aria-pressed="true">⏹ ${T("停止自動觀察","Stop watching")} (${WATCH.count}/10)</button>`:`<button class="btn sm" data-act="startwatch" title="${T("每 20 秒檢查一次，畫面有變化且停止操作後才送出，最多 10 次","Checks every 20 s and sends only after the screen changed and settled, up to 10 times")}">${T("自動觀察","Auto watch")}</button>`}<button class="btn sm" data-act="stopshare">${T("停止分享","Stop")}</button>`:`<button class="btn sm" data-act="share">${T("分享畫面","Share screen")}</button><span class="sub" style="font-size:12px">${T("選擇設計軟體視窗。只有按下按鈕時才會擷取並傳送。","Pick your design app window. A frame is sent only when you press a button.")}</span>`}
+function renderShare(){docs().forEach(d=>{const e=d.getElementById("shbar");if(e)e.innerHTML=shareHtml(e.dataset.mini==="1")})}
 async function startShare(win){
  const tries=[win,window].filter((w,i,a)=>w&&a.indexOf(w)===i).map(w=>w.navigator.mediaDevices).filter(m=>m&&m.getDisplayMedia);
  if(!tries.length){toast(T("此瀏覽器不支援畫面分享，請用桌面版 Chrome 或 Edge","Screen sharing needs desktop Chrome or Edge"));return}
@@ -743,12 +746,15 @@ V.imgtool=()=>{const p=curProj();const imgs=p?p.items.filter(i=>i.type==="image"
 /* ---------- mini window ---------- */
 function quickNote(D){const el=D.getElementById("qnote");const t=el&&el.value.trim();if(!t)return;const p=ensureProject();p.items.push({id:uid(),type:"note",data:{text:t}});save();el.value="";toast(T("已加入筆記","Note added"));render()}
 function renderMini(){if(!pip)return;const D=pip.document,r=D.getElementById("miniroot");if(!r)return;
- const tabs=[["ask","Gemini","Gemini"],["tools","我的工具","My tools"],["materials","素材","Assets"],["colors","配色","Colors"],["styles","風格","Styles"],["lookup","速查","Lookup"],["project","專案","Project"]];
  const o=state.projects.map(p=>`<option value="${p.id}"${p.id===state.cur?" selected":""}>${esc(p.name)} (${p.items.length})</option>`).join("");
- r.innerHTML=`<div class="draghint" aria-hidden="true">↑ ${T("按住上方標題列即可拖曳視窗","Drag the title bar above to move this window")} ↑</div><div class="chips minitabs" style="margin:0">${tabs.map(t=>`<button class="chip" data-act="mtab" data-v="${t[0]}" aria-pressed="${MINI.tab===t[0]}">${T(t[1],t[2])}</button>`).join("")}</div>
-<div style="display:flex;gap:6px"><select id="projsel" data-bind="cur" style="flex:1;min-width:0" aria-label="${T("目前專案","Current project")}">${o||`<option value="">${T("尚無專案","No project yet")}</option>`}</select><input type="text" id="qnote" placeholder="${T("快速筆記，Enter 加入","Quick note, Enter to add")}" style="flex:2;min-width:0" aria-label="${T("快速筆記","Quick note")}"></div>${V[MINI.tab](true)}`;
- renderChat();drawGM(D);r.querySelectorAll("[data-mat]").forEach(el=>{const m=MATS.find(x=>x.id===el.dataset.mat);if(m)el.style.cssText=m.css});
- if(MINI.tab==="project")decorateBoard(r);if(D.getElementById("mmout"))calcMM(D)}
+ const showSet=MINI.set||!AI.key;
+ r.innerHTML=`<div class="draghint" aria-hidden="true">↑ ${T("拖曳上方標題列移動視窗","Drag the title bar to move")}</div>
+<div class="row" style="gap:6px"><select id="projsel" data-bind="cur" style="flex:1;min-width:0" aria-label="${T("目前專案","Current project")}">${o||`<option value="">${T("尚無專案","No project yet")}</option>`}</select><button class="btn sm" data-act="mset" aria-pressed="${showSet}">${T("設定","Settings")}</button><button class="btn sm" data-act="clearchat">${T("清除","Clear")}</button></div>
+${showSet?`<div class="panel" style="margin:0;padding:10px"><div class="search" style="margin:0"><input type="password" id="aikey" data-bind="ai.key" value="${esc(AI.key)}" autocomplete="off" spellcheck="false" placeholder="Gemini API key"><button class="btn pri sm" data-act="savekey">${T("儲存","Save")}</button></div><p class="sub" id="keystat" style="font-size:12px">${keyStat()}</p><div class="field" style="margin-top:6px"><label for="aisoft">${T("目前使用的軟體","Software in use")}</label><select id="aisoft" data-bind="ai.soft"><option value="auto"${AI.soft==="auto"?" selected":""}>${T("自動判斷","Auto-detect")}</option>${SOFTS.map(x=>`<option value="${x}"${AI.soft===x?" selected":""}>${x}</option>`).join("")}</select></div></div>`:""}
+<div class="btns" id="shbar" data-mini="1" style="align-items:center">${shareHtml(true)}</div>
+<div class="chatlog" id="chatlog" style="flex:1;min-height:120px">${chatHtml()}</div>
+<div class="askbar" style="margin-top:0"><textarea id="askin" rows="2" placeholder="${T("輸入問題，Enter 送出","Ask, then Enter")}" aria-label="${T("問題","Question")}"></textarea><button class="btn pri" data-act="send">${T("送出","Send")}</button></div>`;
+ renderChat()}
 async function openMini(){
  if(!AI.key)loadAI();
  if(pip){try{pip.focus()}catch(e){}return}
@@ -879,7 +885,8 @@ doc.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-act]");if(!b)return;const D=b.ownerDocument;const a=b.dataset.act,i=b.dataset.i,v=b.dataset.v;
   const pal=id=>PALS.find(p=>p.id===id);
   switch(a){
-   case"savekey":{const el=D.getElementById("aikey");AI.key=(el?el.value:AI.key).trim();if(!saveAI())storageOK=false;docs().forEach(d=>{const k=d.getElementById("keystat");if(k)k.textContent=keyStat();const e2=d.getElementById("aikey");if(e2)e2.value=AI.key});if(AI.key&&storageOK){toast(T("✓ API key 已儲存：","✓ API key saved: ")+maskKey());const dt=D.querySelector("details.set");if(dt)dt.open=false}else toast(AI.key?T("無法儲存，請檢查瀏覽器設定","Could not save. Check browser settings"):T("請先貼上 key","Paste a key first"));break}
+   case"savekey":{const el=D.getElementById("aikey");AI.key=(el?el.value:AI.key).trim();if(!saveAI())storageOK=false;docs().forEach(d=>{const k=d.getElementById("keystat");if(k)k.textContent=keyStat();const e2=d.getElementById("aikey");if(e2)e2.value=AI.key});if(AI.key&&storageOK){toast(T("✓ API key 已儲存：","✓ API key saved: ")+maskKey());const dt=D.querySelector("details.set");if(dt)dt.open=false;if(D!==document){MINI.set=false;renderMini()}}else toast(AI.key?T("無法儲存，請檢查瀏覽器設定","Could not save. Check browser settings"):T("請先貼上 key","Paste a key first"));break}
+   case"mset":MINI.set=!MINI.set;renderMini();break;
    case"startwatch":startWatch();break;
    case"stopwatch":stopWatch();break;
    case"dedit":DASHEDIT=!DASHEDIT;render();break;
