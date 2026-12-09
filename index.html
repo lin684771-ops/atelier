@@ -147,7 +147,7 @@ th{font-size:12px;color:var(--muted);font-weight:500}
 .msg{max-width:94%;padding:9px 12px;border-radius:12px;font-size:14px;line-height:1.6;word-break:break-word}
 .msg.u{align-self:flex-end;background:var(--ink);color:var(--bg)}
 .msg.a{align-self:flex-start;background:var(--soft)}
-.msg.err{background:transparent;border:1px solid var(--accent);color:var(--accent)}
+.msg.err{white-space:pre-wrap;background:transparent;border:1px solid var(--accent);color:var(--accent)}
 .msg ul{margin:4px 0;padding-left:18px}
 .msg .src{font-size:12px;color:var(--muted);margin-top:6px}
 .msg .src a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -434,17 +434,17 @@ A("Freesound","音效資料庫（授權各異）","Sound effects (licenses vary)
 let CFG="#1D1B2F",CBG="#F4E4C1",GMAMT=100,FAVONLY=false,DRAG=null,GMIMG=null,GMSEL="gen",ACAT=[],ATAG=[],MINI={tab:"ask"},pip=null,CHAT=[],BUSY=false;
 const AIKEY="atelier-ai";
 const MODELS=["gemini-3.5-flash-lite","gemini-3.5-flash"];
-let AI={key:"",model:"gemini-3.5-flash-lite",search:true,brief:true,soft:"Clip Studio Paint",ver:""};
+let AI={key:"",model:"gemini-3.5-flash-lite",search:false,brief:true,soft:"Clip Studio Paint",ver:""};
 let CAP={stream:null,video:null};
 let WATCH={on:false,timer:null,last:null,pending:false,count:0};
 let DASHEDIT=false,DRAGW=null,WI=0;
 const SOFTS=["Photoshop","Clip Studio Paint","Procreate","Illustrator","Figma","Krita","Blender","After Effects","Premiere Pro","DaVinci Resolve","Affinity","Canva"];
 try{Object.assign(AI,JSON.parse(localStorage.getItem(AIKEY)||"{}"))}catch(e){}
-if(!AI.softChosen)AI.soft="Clip Studio Paint";if(AI.model==="gemini-2.5-flash")AI.model=MODELS[0];
+if(!AI.softChosen)AI.soft="Clip Studio Paint";if(AI.model==="gemini-2.5-flash")AI.model=MODELS[0];if(!AI.searchChosen)AI.search=false;
 let storageOK=true;
 try{localStorage.setItem("atelier-test","1");localStorage.removeItem("atelier-test")}catch(e){storageOK=false}
 const saveAI=()=>{try{localStorage.setItem(AIKEY,JSON.stringify(AI));return localStorage.getItem(AIKEY)!==null}catch(e){return false}};
-function loadAI(){try{Object.assign(AI,JSON.parse(localStorage.getItem(AIKEY)||"{}"))}catch(e){}if(!AI.softChosen)AI.soft="Clip Studio Paint";if(AI.model==="gemini-2.5-flash")AI.model=MODELS[0]}
+function loadAI(){try{Object.assign(AI,JSON.parse(localStorage.getItem(AIKEY)||"{}"))}catch(e){}if(!AI.softChosen)AI.soft="Clip Studio Paint";if(AI.model==="gemini-2.5-flash")AI.model=MODELS[0];if(!AI.searchChosen)AI.search=false}
 const maskKey=()=>AI.key?AI.key.slice(0,4)+"…"+AI.key.slice(-2):"";
 function keyStat(){return!storageOK?T("⚠ 瀏覽器不允許儲存資料，key 無法記住。請檢查無痕模式或隱私設定。","⚠ This browser blocks storage, so the key cannot be remembered. Check private mode or privacy settings."):AI.key?T("✓ 已儲存 ","✓ Saved ")+maskKey()+T("。下次開啟與迷你視窗都會自動填入。",". It will auto-fill next time, including in the mini window."):T("尚未設定。貼上後會自動儲存。","Not set. It saves automatically when you paste it.")}
 const toggle=(arr,v)=>{const i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1)};
@@ -529,7 +529,7 @@ function md(s){let h=esc(s);
  return out+(inl?"</ul>":"")}
 function chatHtml(){
  if(!CHAT.length&&!BUSY)return`<p class="sub" style="font-size:13px">${T("問任何設計相關的問題，例如產業趨勢、競品、關鍵字或發想方向。專案簡報會自動帶入。","Ask anything design-related: industry trends, competitors, keywords or ideas. Your project brief is included automatically.")}</p>`;
- return CHAT.map((m,i)=>m.r==="u"?`<div class="msg u">${m.img?`<img class="chatthumb" src="${m.img}" alt="">`:""}${esc(m.t)}</div>`:m.err?`<div class="msg a err">${esc(m.t)}</div>`:`<div class="msg a">${md(m.t)}${m.src&&m.src.length?`<div class="src">${T("來源","Sources")}：${m.src.slice(0,5).map(x=>`<a href="${esc(x.uri)}" target="_blank" rel="noopener">${esc(x.title||x.uri)}</a>`).join("")}</div>`:""}${msgActs(m,i)}</div>`).join("")+(BUSY?`<div class="msg a">${T("思考中…","Thinking…")}</div>`:"")}
+ return CHAT.map((m,i)=>m.r==="u"?`<div class="msg u">${m.img?`<img class="chatthumb" src="${m.img}" alt="">`:""}${esc(m.t)}</div>`:m.err?`<div class="msg a err">${esc(m.t)}</div>`:`<div class="msg a">${md(m.t)}${m.note?`<div class="src">${esc(m.note)}</div>`:""}${m.src&&m.src.length?`<div class="src">${T("來源","Sources")}：${m.src.slice(0,5).map(x=>`<a href="${esc(x.uri)}" target="_blank" rel="noopener">${esc(x.title||x.uri)}</a>`).join("")}</div>`:""}${msgActs(m,i)}</div>`).join("")+(BUSY?`<div class="msg a">${T("思考中…","Thinking…")}</div>`:"")}
 function renderChat(){docs().forEach(d=>{const el=d.getElementById("chatlog");if(el){el.innerHTML=chatHtml();el.scrollTop=el.scrollHeight}})}
 function briefText(){const p=curProj();if(!p)return"";const u=USAGE.find(x=>x[0]===p.usage);
  return[["專案",p.name],["類型",u&&u[0]?u[1]:""],["客戶產業",p.industry],["目標受眾",p.audience],["風格關鍵字",p.keywords],["備註",p.notes]].filter(x=>x[1]).map(x=>x[0]+"："+x[1]).join("\n")}
@@ -538,6 +538,11 @@ function quickPrompts(){return[
  T("列出 5 個同類型的競品或參考作品，說明各自的視覺特色。","List 5 competitors or reference works of this type and describe their visual traits."),
  T("給我 10 個可以拿去素材網站搜尋的英文關鍵字，每個用粗體標出，例如 **grain texture**。","Give me 10 English keywords for asset sites, each in bold like **grain texture**."),
  T("針對這個專案，給我 5 個不同的創意發想方向。","Give me 5 different creative directions for this project.")]}
+function friendlyErr(r,j){const m=(j.error&&j.error.message)||("HTTP "+r.status);
+ if(r.status===429||/quota|RESOURCE_EXHAUSTED/i.test(m))return T("額度已用完。可能原因：\n1) 免費方案每分鐘或每日請求數用完，稍後再試。\n2) 這把 key 所屬專案對此模型沒有免費額度，需要在 Google AI Studio 啟用計費。\n3) 若開著搜尋佐證，其額度另外計算，可在設定關閉。\n原始訊息：","Quota exceeded. Possible causes:\n1) Free-tier per-minute or daily limit reached. Retry later.\n2) Your key's project has no free quota for this model. Enable billing in Google AI Studio.\n3) Search grounding has its own quota. Turn it off in Settings.\nOriginal: ")+m;
+ if(r.status===400&&/API key/i.test(m))return T("API key 無效，請在設定重新貼上。\n原始訊息：","Invalid API key. Paste it again in Settings.\nOriginal: ")+m;
+ if(r.status===403)return T("這把 key 沒有權限，請確認已啟用 Generative Language API。\n原始訊息：","This key has no access. Make sure the Generative Language API is enabled.\nOriginal: ")+m;
+ return m}
 async function askGemini(text,frame){
  if(!AI.key)loadAI();
  if(!AI.key){toast(T("請先在設定貼上 Gemini API key","Paste your Gemini API key in Settings first"));docs().forEach(d=>{const x=d.querySelector("details.set");if(x)x.open=true});return}
@@ -555,12 +560,15 @@ async function askGemini(text,frame){
   for(const m of[AI.model||MODELS[0],...MODELS].filter((x,i,a)=>a.indexOf(x)===i)){used=m;[r,j]=await call(m);
    if(!r.ok&&r.status===400&&body.tools&&!gone(r,j)){delete body.tools;[r,j]=await call(m)}
    if(r.ok||!gone(r,j))break}
-  if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
+  const quota=(r,j)=>r.status===429||/quota|RESOURCE_EXHAUSTED/i.test(((j.error&&j.error.message)||"")+((j.error&&j.error.status)||""));
+  let note="";
+  if(!r.ok&&quota(r,j)&&body.tools){delete body.tools;[r,j]=await call(used);if(r.ok)note=T("搜尋佐證額度已用完，這次改用一般回答。","Search grounding quota is used up, so this answer is without search.")}
+  if(!r.ok)throw new Error(friendlyErr(r,j));
   if(used!==AI.model){AI.model=used;saveAI();docs().forEach(d=>{const e=d.getElementById("aimodel");if(e)e.value=used});toast(T("原模型已停用，已改用 ","The model was retired. Switched to ")+used)}
   const c=j.candidates&&j.candidates[0];
   const txt=((c&&c.content&&c.content.parts)||[]).map(x=>x.text||"").join("")||T("（沒有回應內容）","(empty reply)");
   const src=((c&&c.groundingMetadata&&c.groundingMetadata.groundingChunks)||[]).map(g=>g.web).filter(Boolean);
-  CHAT.push({r:"a",t:txt,src})}
+  CHAT.push({r:"a",t:txt,src,note})}
  catch(e){CHAT.push({r:"a",t:T("請求失敗：","Request failed: ")+String(e.message||e),err:true})}
  BUSY=false;renderChat()}
 V.ask=mini=>`${mini?"":`<h2>${T("問 Gemini","Ask Gemini")}</h2><p class="sub">${T("直接在這裡查資料、問問題。會自動帶入目前專案的簡報，答案可一鍵存進靈感板。","Look things up and ask questions here. The current project brief is included, and answers can be saved to the board in one click.")}</p>`}
@@ -575,7 +583,7 @@ V.ask=mini=>`${mini?"":`<h2>${T("問 Gemini","Ask Gemini")}</h2><p class="sub">$
 <div class="field"><label for="aimodel">${T("模型","Model")}</label><input type="text" id="aimodel" list="aimodels" data-bind="ai.model" value="${esc(AI.model)}"><datalist id="aimodels">${MODELS.map(m=>`<option value="${m}">`).join("")}</datalist></div>
 <div class="field"><label for="aisoft">${T("目前使用的軟體","Software in use")}</label><select id="aisoft" data-bind="ai.soft"><option value="auto"${AI.soft==="auto"?" selected":""}>${T("自動判斷","Auto-detect")}</option>${SOFTS.map(x=>`<option value="${x}"${AI.soft===x?" selected":""}>${x}</option>`).join("")}</select></div>
 <div class="field"><label for="aiver">${T("版本與介面語言（選填）","Version and UI language (optional)")}</label><input type="text" id="aiver" data-bind="ai.ver" value="${esc(AI.ver)}" placeholder="${T("例如：2025、繁體中文介面","e.g. 2025, English UI")}"></div>
-<div class="field"><label><input type="checkbox" data-bind="ai.search"${AI.search?" checked":""}> ${T("啟用 Google 搜尋佐證","Use Google Search grounding")}</label><label><input type="checkbox" data-bind="ai.brief"${AI.brief?" checked":""}> ${T("帶入專案簡報","Include project brief")}</label></div></div>
+<div class="field"><label><input type="checkbox" data-bind="ai.search"${AI.search?" checked":""}> ${T("啟用 Google 搜尋佐證（額度另計，預設關閉）","Use Google Search grounding (separate quota, off by default)")}</label><label><input type="checkbox" data-bind="ai.brief"${AI.brief?" checked":""}> ${T("帶入專案簡報","Include project brief")}</label></div></div>
 <p class="sub" style="font-size:12px;margin-top:6px">${T("key 只存在這個瀏覽器，請求直接送到 Google，不經過其他伺服器。請勿在公用電腦儲存。","The key stays in this browser and requests go straight to Google. Do not save it on a shared computer.")}</p></details>`;
 
 /* ---------- screen guidance (on demand) ---------- */
@@ -982,7 +990,7 @@ doc.addEventListener("input",ev=>{const t=ev.target;const D=t.ownerDocument;
   const bind=t.dataset&&t.dataset.bind;if(!bind||t.type==="checkbox")return;if(bind.startsWith("ai.")){AI[bind.slice(3)]=bind==="ai.key"?t.value.trim():t.value;if(bind==="ai.soft")AI.softChosen=true;if(!saveAI())storageOK=false;docs().forEach(d=>{const e=d.getElementById("keystat");if(e)e.textContent=keyStat()});return}
   if(bind.startsWith("p.")){const p=curProj();if(p){p[bind.slice(2)]=t.value;save();if(bind==="p.name")renderTop()}}
 });
-doc.addEventListener("change",ev=>{const t=ev.target;if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("ai.")){AI[t.dataset.bind.slice(3)]=t.type==="checkbox"?t.checked:t.value;if(t.dataset.bind==="ai.soft")AI.softChosen=true;if(!saveAI())storageOK=false;docs().forEach(d=>{const e=d.getElementById("keystat");if(e)e.textContent=keyStat()});return}
+doc.addEventListener("change",ev=>{const t=ev.target;if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("ai.")){AI[t.dataset.bind.slice(3)]=t.type==="checkbox"?t.checked:t.value;if(t.dataset.bind==="ai.soft")AI.softChosen=true;if(t.dataset.bind==="ai.search")AI.searchChosen=true;if(!saveAI())storageOK=false;docs().forEach(d=>{const e=d.getElementById("keystat");if(e)e.textContent=keyStat()});return}
   if(t.dataset&&t.dataset.bind==="cur"){state.cur=t.value;confirmDel=false;save();render()}
   if(t.id==="gmpal"){GMSEL=t.value;drawGM(t.ownerDocument)}
   if(t.id==="itstyle"){IT.style=t.value;drawIT(t.ownerDocument)}
