@@ -223,6 +223,7 @@ canvas{max-width:100%}
 .flbar{display:flex;flex-direction:column;gap:6px}.flseg{display:flex;gap:4px}.flseg i{flex:1;height:8px;border-radius:5px;background:var(--line)}.flseg i.done{background:#2eb85c}.flseg i.skip{background:#9aa}.flseg i.doing{background:#e0a020}.flseg i.cur{outline:2px solid var(--accent);outline-offset:1px}
 .flnext{margin-top:10px;padding:10px;border-radius:10px;background:var(--soft)}.flstep.flcur{border-color:var(--accent)}.flnum{width:26px;height:26px;border-radius:50%;background:var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}.flnum.done{background:#2eb85c;color:#fff}.flnum.doing{background:#e0a020;color:#fff}
 .flchk{list-style:none;padding:0;margin:6px 0}.flchk li{margin:4px 0}.flopts{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.flopt{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}.flopt.picked{border-color:#2eb85c;box-shadow:0 0 0 2px #2eb85c55}.flopt img{width:100%;display:block}.flnoimg{padding:26px 8px;text-align:center;background:var(--soft)}.flopt figcaption{padding:6px;font-size:13px;display:flex;flex-direction:column;gap:4px}
+.mmcv{height:460px;border:1px solid var(--line);border-radius:12px;background:var(--surface);margin:12px 0;overflow:hidden;cursor:grab}.mini .mmcv{height:340px;flex:none}.mmp{margin-top:0}
 .draghint{display:flex;justify-content:center;gap:8px;font-size:11px;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:3px 8px;letter-spacing:.04em}
 @media (max-width:1180px){.dash{grid-template-columns:repeat(2,minmax(0,1fr))}.w-l{grid-column:span 2}}
 @media (max-width:700px){.dash{grid-template-columns:1fr}.w-m,.w-l{grid-column:auto}}
@@ -473,7 +474,7 @@ const cssVars=c=>":root{\n"+c.map((h,i)=>"  --c"+(i+1)+": "+h+";").join("\n")+"\
 function links(q){const s=q.trim();if(!s)return"";return'<div class="links">'+PLAT.map(p=>'<a href="'+esc(p[3](s))+'" target="_blank" rel="noopener"><b>'+p[0]+'</b><small>'+tr([p[1],p[2]])+' ↗</small></a>').join("")+"</div>"}
 
 /* ---------- views ---------- */
-const NAV=[["home","首頁","Home"],["colors","配色","Colors"],["materials","素材","Assets"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["imgtool","圖片工具","Image tools"],["comp","構圖分析","Composition"],["ask","問 Gemini","Ask Gemini"],["project","專案","Projects"],["flow","設計流程","Workflow"],["todo","待辦","Roadmap"]];
+const NAV=[["home","首頁","Home"],["colors","配色","Colors"],["materials","素材","Assets"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["imgtool","圖片工具","Image tools"],["comp","構圖分析","Composition"],["mind","發想","Ideation"],["ask","問 Gemini","Ask Gemini"],["project","專案","Projects"],["flow","設計流程","Workflow"],["todo","待辦","Roadmap"]];
 function renderNav(){const r=route();document.getElementById("nav").innerHTML=NAV.map(n=>'<a href="#'+n[0]+'"'+(r===n[0]?' aria-current="page"':"")+">"+T(n[1],n[2])+"</a>").join("");
   document.getElementById("foot").textContent=T("資料存在這個瀏覽器，換裝置不會同步。","Data lives in this browser and does not sync across devices.");
   document.title=T("畫室資料庫","Atelier Library");document.documentElement.lang=state.lang==="zh"?"zh-Hant":"en"}
@@ -1002,9 +1003,93 @@ V.flow=()=>flowPanel();
 function flStep(id){const p=curProj();return p&&p.flow&&p.flow.steps.find(s=>s.id===id)}
 function flAfter(){save();render();docs().forEach(d=>{if(d!==document)renderMini()})}
 
+/* ---------- ideation mind map ---------- */
+const THES={
+"夜市":"霓虹,人潮,小吃攤,燈籠,復古招牌,煙火氣,蒸氣,市井","海報":"視覺焦點,留白,大標題,層次,網格,字級對比","復古":"懷舊,褪色,顆粒,老照片,七〇年代,牛皮紙,復古海報","科技":"賽博霓虹,電路,數據流,漸層,玻璃擬態,未來感,冷色調","自然":"葉脈,陽光,森林,水彩,大地色,有機曲線,植物","節慶":"紅金,燈籠,剪紙,煙火,團圓,喜氣,祝福","春節":"紅金,剪紙,燈籠,福字,鞭炮,團圓,祥雲","夏天":"海浪,冰塊,陽光,清爽,汽水,泳池,高飽和","夏":"海浪,冰塊,陽光,清爽,汽水,泳池,高飽和","冬":"雪,暖光,圍巾,低飽和,藍白,靜謐,熱飲","餐飲":"食慾,暖色,蒸氣,手繪,木紋,特寫,色澤","咖啡":"咖啡豆,拉花,木質,大地色,慢活,溫暖,手沖","音樂":"節奏,聲波,舞台光,重複,動感,黑膠,頻譜","運動":"速度,動態模糊,斜線,爆發力,汗水,對角構圖,張力","兒童":"圓潤,粉彩,手繪,玩具,童趣,貼紙,簡單形狀","可愛":"圓形,粉彩,軟萌,貼紙,Q版,大眼,療癒","恐怖":"暗部,血紅,殘影,不安,霧,破損,低角度","奇幻":"星空,魔法,發光,水晶,漸層,神祕,浮空島","科幻":"太空,機械,冷光,線框,輻射,未來城市,全息","極簡":"留白,單色,幾何,細線,無襯線,秩序,克制","日系":"和紙,櫻花,淡彩,留白,浮世繪,和風,清透","國潮":"祥雲,金線,朱紅,水墨,傳統紋樣,書法,印章","水墨":"留白,飛白,筆觸,墨暈,山水,黑白,意境","城市":"天際線,玻璃帷幕,車流,夜景,街景,高樓,霓虹","旅行":"地標,地圖,明信片,行李,海岸,日出,郵戳","婚禮":"花卉,金邊,柔光,蕾絲,淡雅,浪漫,手寫字","環保":"綠葉,再生紙,地球,簡約,手作,大地色,循環","醫療":"乾淨,藍白,十字,信任,圓角,留白,柔和","金融":"穩重,深藍,數據,信任,幾何,金色,秩序","教育":"書本,鉛筆,活潑,明亮,插畫,色塊,圖解","遊戲":"像素,角色,HUD,爆擊,關卡,發光,動態","動漫":"速度線,大眼,網點,對話框,日系,高光,誇張透視","寵物":"毛茸,肉球,圓潤,溫暖,療癒,表情,陪伴","貓":"毛茸,肉球,圓潤,慵懶,眼神,療癒,鬍鬚","花":"花瓣,水彩,植物圖鑑,曲線,粉紅,綻放,留白","海洋":"波浪,深藍,氣泡,泡沫,貝殼,漸層,光斑","夢":"漂浮,超現實,柔焦,霧,漸層,半透明,失重","孤獨":"留白,冷色,單人,遠景,暗角,靜止,低飽和","溫暖":"橘黃,柔光,毛毯,家,木質,暖色,手作","憂鬱":"藍灰,雨,低飽和,陰影,孤獨,霧,留白","活力":"高飽和,斜線,跳躍,運動,漸層,明亮,動態","神祕":"暗紫,煙霧,月光,符號,剪影,星空,不對稱","力量":"粗線,強對比,低角度,紅黑,粗字,斜構圖,重量","優雅":"細線,襯線,金色,留白,曲線,柔光,克制","搖滾":"撕紙,拼貼,黑黃,噴漆,手寫,顆粒,粗糙","街頭":"塗鴉,噴漆,貼紙,霓虹,海報牆,字體,拼貼","派對":"彩帶,閃光,霓虹,動感,高飽和,氣球,舞台","市集":"手作,攤位,布條,手寫招牌,暖色,人群,拼貼","美食":"食慾,暖色,特寫,蒸氣,手繪,木紋,色澤","展覽":"留白,網格,極簡,字級對比,燈光,策展,線條","品牌":"識別色,字體,網格,一致性,圖形語言,留白,故事","封面":"主視覺,書名字,留白,層次,氛圍,構圖,色調","角色":"剪影,辨識度,表情,服裝,配色,比例,道具","武俠":"水墨,劍氣,飄逸,竹林,朱紅,留白,動態","漫畫":"網點,分格,速度線,對話框,黑白,誇張,衝擊","咖啡廳":"木質,暖光,植栽,手寫黑板,慢活,杯盤,大地色","烘焙":"奶油色,手繪,麵粉,暖光,蒸氣,圓潤,木紋"};
+const THESM={};Object.keys(THES).forEach(k=>THESM[k]=THES[k].split(","));
+const OPPM={"復古":"未來感","極簡":"繁複","可愛":"酷","溫暖":"冷","活力":"靜謐","科技":"手作","自然":"人造","恐怖":"可愛","孤獨":"熱鬧","日系":"歐美","優雅":"粗獷","街頭":"正式","安靜":"喧鬧","夏天":"冬天","夜":"日","熱鬧":"孤寂","力量":"柔弱","神祕":"透明直白"};
+const FALLM={"情緒":["溫暖","寧靜","興奮","懷舊","神祕","療癒"],"材質":["紙張","布料","金屬","玻璃","木頭","水彩","噴漆"],"色彩":["大地色","粉彩","霓虹","黑白","低飽和","高對比"]};
+const COLORW={"霓虹":"#FF3D9A","朱紅":"#D93A2B","紅金":"#C8372D","金":"#D4A63A","深藍":"#1F3A6E","粉彩":"#F6C9D6","大地色":"#A67C52","藍白":"#9CC5E8","暗紫":"#4B2A6B","黑黃":"#F2C100","橘黃":"#F2A33A","綠葉":"#4F9D5D","血紅":"#8E1B1B","藍灰":"#6B7B8C","冷色調":"#4C7FB5","暖色":"#E8924A","奶油色":"#F4E6C8","紅黑":"#B3202A"};
+const MMTYPES=[["word","詞彙","Word","#e8ecff","#4a5bd8",""],["tip","提示","Tip","#fff3d6","#c98a10","◇ "],["link","連結","Link","#dff6e6","#2a8a4a","↗ "],["img","圖片","Image","#f1e3fb","#8a45b8","▣ "],["strat","策略","Strategy","#ffe1e1","#c0392b","★ "]];
+const MMSITE={google:["Google 搜尋","Google",q=>"https://www.google.com/search?q="+encodeURIComponent(q)],gimg:["Google 圖片","Google Images",q=>"https://www.google.com/search?tbm=isch&q="+encodeURIComponent(q)],pinterest:["Pinterest","Pinterest",q=>"https://www.pinterest.com/search/pins/?q="+encodeURIComponent(q)],behance:["Behance","Behance",q=>"https://www.behance.net/search/projects?search="+encodeURIComponent(q)],artstation:["ArtStation","ArtStation",q=>"https://www.artstation.com/search?query="+encodeURIComponent(q)],dribbble:["Dribbble","Dribbble",q=>"https://dribbble.com/search/"+encodeURIComponent(q)]};
+let MM={sel:null,view:{x:20,y:20,k:1},fit:true,busy:false};
+const mmId=()=>"n"+Math.random().toString(36).slice(2,8);
+const mmMap=()=>{const p=curProj();return p&&p.maps&&p.maps.find(m=>m.id===p.mapCur)||null};
+const mmType=t=>MMTYPES.find(x=>x[0]===t)||MMTYPES[0];
+const mmUrl=n=>{const s=MMSITE[n.site];return s?s[2](n.q||n.text):""};
+const mmKids=(m,id)=>m.nodes.filter(n=>n.parent===id);
+function mmTips(w){const a=[T(`從情緒出發：「${w}」要讓人感覺什麼？先寫下一個形容詞`,`Start from feeling: what should "${w}" make people feel? Write one adjective`),T(`從材質出發：「${w}」用什麼材質或筆觸表現最貼切？`,`Start from material: which texture or brush suits "${w}"?`),T(`從反差出發：把「${w}」和一個相反的元素放在一起會變成什麼？`,`Start from contrast: pair "${w}" with its opposite. What happens?`),T(`從受眾出發：看到「${w}」的人是誰？在什麼情境看到？`,`Start from audience: who sees "${w}" and where?`),T(`從故事出發：「${w}」發生前一秒或後一秒是什麼畫面？`,`Start from story: what happens a second before or after "${w}"?`),T(`從限制出發：只用 3 個顏色、2 種形狀表現「${w}」`,`Start from limits: show "${w}" with 3 colors and 2 shapes`),T(`從比喻出發：如果「${w}」是一種味道或聲音，會是什麼？`,`Start from metaphor: if "${w}" were a taste or sound, which?`)];
+ return a.sort(()=>Math.random()-.5)}
+function mmAdd(m,parent,text,type,extra){const n={id:mmId(),parent,text,type:type||"word",note:"",ox:0,oy:0,collapsed:false,...extra};m.nodes.push(n);return n}
+function mmHas(m,text){const t=text.trim().toLowerCase();return m.nodes.some(n=>n.text.trim().toLowerCase()===t)}
+function mmMatch(text){const ks=Object.keys(THESM).filter(k=>text.includes(k)).sort((a,b)=>b.length-a.length);const out=[];ks.forEach(k=>{if(!out.some(o=>o.includes(k)))out.push(k)});return out}
+function mmExtend(m,node,max){let add=0;const keys=mmMatch(node.text);const rel=[];keys.forEach(k=>THESM[k].forEach(w=>{if(!rel.includes(w))rel.push(w)}));
+ const cand=rel.filter(w=>!mmHas(m,w));const ex=cand.slice(0,max||6);ex.forEach(w=>{mmAdd(m,node.id,w,"word");add++});
+ if(add<4){for(const c of Object.keys(FALLM)){const w=FALLM[c].filter(x=>!mmHas(m,x))[Math.floor(Math.random()*FALLM[c].length)%Math.max(1,FALLM[c].filter(x=>!mmHas(m,x)).length)];if(w&&!mmHas(m,w)){mmAdd(m,node.id,w,"word");add++}if(add>=5)break}}
+ for(const k of keys){if(OPPM[k]&&!mmHas(m,"反："+OPPM[k])){mmAdd(m,node.id,"反："+OPPM[k],"tip");add++;break}}
+ node.collapsed=false;return add}
+function mmSeed(topic){const p=ensureProject();if(!p.maps)p.maps=[];const m={id:uid(),name:topic,nodes:[],report:""};const root=mmAdd(m,"",topic,"word");
+ const keys=mmMatch(topic).slice(0,3);keys.forEach(k=>{const b=k===topic?root:mmAdd(m,root.id,k,"word");THESM[k].slice(0,4).forEach(w=>{if(!mmHas(m,w))mmAdd(m,b.id,w,"word")});if(OPPM[k])mmAdd(m,b.id,"反："+OPPM[k],"tip")});
+ const gr=mmAdd(m,root.id,T("靈感資源","Resources"),"word");["google","gimg","pinterest","behance","artstation","dribbble"].forEach(s=>mmAdd(m,gr.id,MMSITE[s][T(0,1)],"link",{site:s,q:topic}));gr.collapsed=true;
+ const tp=mmAdd(m,root.id,T("設計提示","Prompts"),"word");mmTips(topic).slice(0,3).forEach(t=>mmAdd(m,tp.id,t,"tip"));
+ const st=mmAdd(m,root.id,T("策略","Strategy"),"word");[T("受眾：（待填）","Audience: (to fill)"),T("核心概念：（待填）","Core idea: (to fill)"),T("避免：（待填）","Avoid: (to fill)")].forEach(t=>mmAdd(m,st.id,t,"strat"));
+ p.maps.push(m);p.mapCur=m.id;MM.sel=root.id;MM.fit=true;save();return m}
+/* layout */
+function mmLayout(m){const by={},kids={};m.nodes.forEach(n=>{by[n.id]=n;(kids[n.parent||""]=kids[n.parent||""]||[]).push(n)});const root=m.nodes.find(n=>!n.parent);const pos={};if(!root)return{pos,by,kids,root:null};
+ const wOf=n=>{let w=0;for(const ch of mmLabel(n))w+=ch.charCodeAt(0)>255?15:8.5;return Math.max(72,Math.min(260,w+30))};let leaf=0;
+ const walk=(n,x)=>{const w=wOf(n),ch=n.collapsed?[]:(kids[n.id]||[]);let y;if(!ch.length){y=leaf*44;leaf++}else{ch.forEach(c=>walk(c,x+w+46));y=(pos[ch[0].id].y+pos[ch[ch.length-1].id].y)/2}pos[n.id]={x,y,w}};walk(root,0);
+ const off=(n,dx,dy)=>{dx+=n.ox||0;dy+=n.oy||0;pos[n.id].x+=dx;pos[n.id].y+=dy;if(!n.collapsed)(kids[n.id]||[]).forEach(c=>off(c,dx,dy))};off(root,0,0);return{pos,by,kids,root}}
+function mmLabel(n){const t=mmType(n.type)[5]+n.text;return t.length>17?t.slice(0,16)+"…":t}
+function mmSvgInner(m,L,sel,exp){let e="",nd="";const{pos,by,kids}=L;
+ m.nodes.forEach(n=>{const q=pos[n.id];if(!q||!n.parent||!pos[n.parent])return;const a=pos[n.parent];const x1=a.x+a.w,y1=a.y,x2=q.x,y2=q.y,c=(x2-x1)/2;e+=`<path d="M${x1},${y1} C${x1+c},${y1} ${x2-c},${y2} ${x2},${y2}" fill="none" stroke="#9aa0c0" stroke-width="2" opacity=".7"/>`});
+ m.nodes.forEach(n=>{const q=pos[n.id];if(!q)return;const ty=mmType(n.type),isRoot=!n.parent,has=(kids[n.id]||[]).length>0;const fill=isRoot?"#2b2a4a":ty[3],stroke=isRoot?"#2b2a4a":ty[4],tc=isRoot?"#fff":"#1d1b2f";
+  nd+=`<g ${exp?"":`data-n="${n.id}" style="cursor:pointer"`}><rect x="${q.x}" y="${q.y-15}" width="${q.w}" height="30" rx="${isRoot?15:9}" fill="${fill}" stroke="${n.id===sel&&!exp?"#ff6a4f":stroke}" stroke-width="${n.id===sel&&!exp?3.5:1.6}"/><text x="${q.x+q.w/2}" y="${q.y+5}" text-anchor="middle" font-size="14" font-weight="${isRoot?700:500}" fill="${tc}" font-family="sans-serif" pointer-events="none">${esc(mmLabel(n))}</text>${has?`<g ${exp?"":`data-tog="${n.id}"`} style="cursor:pointer"><circle cx="${q.x+q.w}" cy="${q.y}" r="8" fill="#fff" stroke="${stroke}" stroke-width="1.5"/><text x="${q.x+q.w}" y="${q.y+4}" text-anchor="middle" font-size="12" fill="${stroke}" pointer-events="none">${n.collapsed?"+":"−"}</text></g>`:""}</g>`});
+ return e+nd}
+function mmBounds(L){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const id in L.pos){const q=L.pos[id];x0=Math.min(x0,q.x);y0=Math.min(y0,q.y-15);x1=Math.max(x1,q.x+q.w+10);y1=Math.max(y1,q.y+15)}return{x0,y0,x1,y1}}
+function mmDraw(D){const el=D&&D.getElementById("mmcv");const m=mmMap();if(!el||!m)return;const L=mmLayout(m);const w=el.clientWidth||600,h=el.clientHeight||420;
+ if(MM.fit){const b=mmBounds(L),bw=b.x1-b.x0,bh=b.y1-b.y0;const k=Math.max(.3,Math.min(1.4,Math.min((w-40)/bw,(h-40)/bh)));MM.view={k,x:(w-bw*k)/2-b.x0*k,y:(h-bh*k)/2-b.y0*k};MM.fit=false}
+ const v=MM.view;el.innerHTML=`<svg id="mmsvg" width="100%" height="100%" style="touch-action:none;display:block" role="img" aria-label="${T("心智圖","Mind map")}"><g transform="translate(${v.x} ${v.y}) scale(${v.k})">${mmSvgInner(m,L,MM.sel,false)}</g></svg>`}
+function mmPanel(D){const el=D&&D.getElementById("mmpanel");const m=mmMap();if(!el||!m)return;const n=m.nodes.find(x=>x.id===MM.sel);
+ if(!n){el.innerHTML=`<p class="sub">${T("點選一個節點來編輯、延伸或搜尋。","Select a node to edit, extend or search.")}</p>`;return}
+ const root=m.nodes.find(x=>!x.parent),q=n===root?n.text:root.text+" "+n.text,isRoot=!n.parent;
+ el.innerHTML=`<div class="panel mmp"><div class="form" style="margin-top:0"><div class="field wide"><label for="mmtext">${T("節點文字","Node text")}</label><input type="text" id="mmtext" data-mm="text" value="${esc(n.text)}"></div>${isRoot?"":`<div class="field"><label for="mmtype">${T("類型","Type")}</label><select id="mmtype" data-mm="type">${MMTYPES.map(t=>`<option value="${t[0]}"${n.type===t[0]?" selected":""}>${T(t[1],t[2])}</option>`).join("")}</select></div>`}<div class="field wide"><label for="mmnote">${T("備註","Note")}</label><textarea id="mmnote" data-mm="note" rows="2">${esc(n.note||"")}</textarea></div></div>
+<div class="btns" style="margin-top:8px"><button class="btn sm pri" data-act="mmext">${T("延伸詞彙","Extend")}</button><button class="btn sm" data-act="mmgem">${T("Gemini 延伸","Gemini extend")}</button><button class="btn sm" data-act="mmtips">${T("加設計提示","Add prompts")}</button><button class="btn sm" data-act="mmadd">＋ ${T("子節點","Child")}</button>${isRoot?"":`<button class="btn sm" data-act="mmsib">＋ ${T("同層","Sibling")}</button><button class="btn sm" data-act="mmdel">${T("刪除","Delete")}</button>`}${m.nodes.some(x=>x.parent===n.id)?`<button class="btn sm" data-act="mmtog" data-v="${n.id}">${n.collapsed?T("展開","Expand"):T("收合","Collapse")}</button>`:""}</div>
+<div class="links" style="margin-top:8px">${n.type==="link"&&MMSITE[n.site]?`<a href="${esc(mmUrl(n))}" target="_blank" rel="noopener"><b>${T("開啟連結","Open link")}</b><small>${esc(n.q||n.text)} ↗</small></a>`:""}${["google","gimg","pinterest","behance"].map(s=>`<a href="${esc(MMSITE[s][2](q))}" target="_blank" rel="noopener"><b>${MMSITE[s][T(0,1)]}</b><small>${esc(q.length>22?q.slice(0,21)+"…":q)} ↗</small></a>`).join("")}</div></div>`}
+function mmStrategy(m){const root=m.nodes.find(n=>!n.parent);const by=t=>m.nodes.filter(n=>n.type===t&&n.parent);const strat=by("strat"),avoid=strat.filter(n=>/^(避免|avoid)/i.test(n.text)),core=strat.filter(n=>!avoid.includes(n));
+ const words=m.nodes.filter(n=>n.type==="word"&&n.parent&&!/^(靈感資源|設計提示|策略|Resources|Prompts|Strategy)$/.test(n.text)).map(n=>n.text);
+ const cols=[...new Set([...(m.nodes.map(n=>n.text).join(" ").match(/#[0-9a-fA-F]{6}/g)||[]),...Object.keys(COLORW).filter(k=>words.some(w=>w.includes(k))).map(k=>COLORW[k]+" ("+k+")")])];
+ const line=n=>"- "+n.text+(n.note?"（"+n.note+"）":"");
+ return[`# ${T("設計策略：","Design strategy: ")}${root.text}`,"",`## ${T("核心概念與受眾","Core ideas & audience")}`,core.length?core.map(line).join("\n"):"- —",`## ${T("要避免","Avoid")}`,avoid.length?avoid.map(line).join("\n"):"- —",`## ${T("關鍵詞","Keywords")}`,words.slice(0,24).join("、")||"—",`## ${T("配色建議","Color ideas")}`,cols.length?cols.map(c=>"- "+c).join("\n"):"- —",`## ${T("靈感提示","Prompts")}`,by("tip").map(line).join("\n")||"- —",`## ${T("參考連結","References")}`,by("link").map(n=>"- "+n.text+"："+mmUrl(n)).join("\n")||"- —"].join("\n")}
+function mmOutline(m){const kids={};m.nodes.forEach(n=>(kids[n.parent||""]=kids[n.parent||""]||[]).push(n));const out=[];const w=(n,d)=>{out.push("  ".repeat(d)+"- "+mmType(n.type)[5]+n.text+(n.type==="link"?" <"+mmUrl(n)+">":"")+(n.note?"（"+n.note+"）":""));(kids[n.id]||[]).forEach(c=>w(c,d+1))};const r=m.nodes.find(n=>!n.parent);if(r)w(r,0);return out.join("\n")}
+function mmOut(D){const el=D&&D.getElementById("mmres");const m=mmMap();if(!el)return;if(!m){el.innerHTML="";return}
+ el.innerHTML=`${MM.strat?`<div class="panel"><h3>${T("設計策略","Strategy")}</h3><textarea id="mmstrat" rows="12" style="width:100%;font-size:13px">${esc(MM.strat)}</textarea><div class="btns" style="margin-top:8px"><button class="btn sm pri" data-act="mmsavebrief">${T("存入專案簡報","Save to brief")}</button><button class="btn sm" data-act="mmcopy">${T("複製","Copy")}</button></div></div>`:""}${m.report?`<div class="panel"><h3>${T("Gemini 分析","Gemini analysis")}</h3><div class="msg a">${md(m.report)}</div></div>`:""}`}
+function drawMind(D){const root=D&&D.getElementById("mmroot");if(!root)return;const p=curProj();
+ if(!p){root.innerHTML=`<p class="sub">${T("請先建立專案。","Create a project first.")} <a href="#project">${T("前往專案","Go to Projects")}</a></p>`;return}
+ const m=mmMap();const maps=p.maps||[];
+ root.innerHTML=`<div class="panel"><div class="search" style="margin:0"><input type="text" id="mmnew" placeholder="${T("要設計什麼？例如：夜市 復古 海報","What are you designing? e.g. night market retro poster")}" aria-label="${T("設計主題","Design topic")}"><button class="btn pri" data-act="mmnew">${T("建立心智圖","Create map")}</button></div>${maps.length?`<div class="btns" style="margin-top:8px;align-items:center"><select id="mmsel" data-mm="mapsel" aria-label="${T("選擇心智圖","Choose map")}">${maps.map(x=>`<option value="${x.id}"${m&&x.id===m.id?" selected":""}>${esc(x.name)}</option>`).join("")}</select>${m?`<button class="btn sm" data-act="mmz" data-v="1">＋</button><button class="btn sm" data-act="mmz" data-v="-1">−</button><button class="btn sm" data-act="mmz" data-v="0">${T("適合畫面","Fit")}</button><button class="btn sm" data-act="mmstrat">${T("整理成策略","Make strategy")}</button><button class="btn sm" data-act="mmanalyze">${T("Gemini 分析","Gemini analysis")}</button><button class="btn sm" data-act="mmchal">${T("隨機挑戰","Random challenge")}</button><details class="more"><summary class="btn sm">${T("匯出／刪除","Export / delete")}</summary><div class="btns" style="margin-top:6px"><button class="btn sm" data-act="mmpng">PNG</button><button class="btn sm" data-act="mmmd">${T("文字大綱","Outline")}</button><button class="btn sm" data-act="mmdelmap">${T("刪除此圖","Delete map")}</button></div></details>`:""}</div><div class="tokinfo" style="margin-top:6px">${tokText()}</div>`:""}</div>${m?`<div class="mmcv" id="mmcv"></div><div id="mmpanel"></div><div id="mmres"></div>`:`<p class="sub" style="margin-top:12px">${T("輸入主題建立心智圖，會自動展開相關詞彙、靈感資源連結與設計提示。","Enter a topic to build a map with related words, resource links and design prompts.")}</p>`}`;
+ if(m){mmDraw(D);mmPanel(D);mmOut(D)}}
+V.mind=()=>`<h2>${T("發想","Ideation")}</h2><p class="sub">${T("輸入設計主題，展開成心智圖：延伸詞彙、設計提示、搜尋連結，再整理成設計策略。詞庫為中文，其他主題可用 Gemini 延伸。","Turn a design topic into a mind map of words, prompts and search links, then into a strategy. The word bank is in Chinese; use Gemini for other topics.")}</p><div id="mmroot"></div>`;
+const mmAll=()=>{save();docs().forEach(drawMind)};
+const mmRefresh=()=>{save();docs().forEach(d=>{mmDraw(d);mmPanel(d);mmOut(d)})};
+async function mmGem(m,n){if(MM.busy)return;if(!AI.key)loadAI();if(!AI.key){toast(T("請先在「問 Gemini」設定 API key","Set your API key in Ask Gemini first"));return}MM.busy=true;toast(T("Gemini 延伸中…","Gemini is extending…"));
+ try{const by={};m.nodes.forEach(x=>by[x.id]=x);const path=[];for(let x=n;x;x=by[x.parent])path.unshift(x.text);const zh=state.lang==="zh";
+  const prompt=(zh?"你是設計發想助理。針對心智圖節點延伸，只回傳 JSON。語言：繁體中文。\n":"You are a design ideation assistant. Extend the mind-map node and reply with JSON only. Language: English.\n")+`路徑 / path: ${path.join(" > ")}\n${briefText()?"專案簡報 / brief:\n"+briefText()+"\n":""}已有節點 / existing: ${m.nodes.map(x=>x.text).slice(0,40).join("、")}\n回傳 {"children":[{"text":"簡短詞彙或一句提示(≤20字)","type":"word|tip|strat|link","q":"type 為 link 時的搜尋關鍵字(英文較佳)"}]}，共 8 項：約 4 個 word（延伸意象、風格、材質、色彩）、2 個 tip（設計提示或問題）、1 個 strat（策略建議）、1 個 link（值得搜尋的案例或流派關鍵字）。不要重複已有節點。`;
+  const g=await geminiGenerate({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json"}});
+  const j=JSON.parse((g.txt.match(/\{[\s\S]*\}/)||["{}"])[0]);let c=0;(Array.isArray(j.children)?j.children:[]).slice(0,10).forEach(x=>{const t=String(x.text||"").trim().slice(0,60);if(!t||mmHas(m,t))return;const ty=["word","tip","strat","link"].includes(x.type)?x.type:"word";mmAdd(m,n.id,t,ty,ty==="link"?{site:"google",q:String(x.q||t)}:{});c++});
+  n.collapsed=false;toast(c?T("已加入 "+c+" 個節點","Added "+c+" nodes"):T("沒有新的內容","Nothing new"))}
+ catch(e){toast(T("Gemini 延伸失敗：","Gemini failed: ")+String(e.message||e).slice(0,100))}
+ MM.busy=false;mmRefresh();renderToolbars()}
+async function mmAnalyze(m){if(MM.busy)return;if(!AI.key)loadAI();if(!AI.key){toast(T("請先在「問 Gemini」設定 API key","Set your API key in Ask Gemini first"));return}MM.busy=true;toast(T("Gemini 分析中…","Analyzing…"));
+ try{const g=await geminiGenerate({systemInstruction:{parts:[{text:state.lang==="zh"?"你是資深設計策略顧問。請用繁體中文、簡潔列點。":"You are a senior design strategist. Be concise, use bullets."}]},contents:[{role:"user",parts:[{text:(state.lang==="zh"?"根據下列發想心智圖與專案簡報，請輸出：1) 主題與受眾的洞察 2) 同類作品／競品的常見做法 3) 近期視覺趨勢 4) 風險與要避免的 5) 差異化的設計方向（3 個）。\n":"Based on the mind map and brief, give: 1) insight on topic and audience 2) common approaches of similar work 3) recent visual trends 4) risks and what to avoid 5) three differentiated directions.\n")+briefText()+"\n\n"+mmOutline(m)}]}]});m.report=g.txt}
+ catch(e){toast(T("分析失敗：","Failed: ")+String(e.message||e).slice(0,100))}
+ MM.busy=false;mmRefresh();renderToolbars()}
+function mmPng(m){const L=mmLayout(m),b=mmBounds(L),pad=24,W=Math.round(b.x1-b.x0+pad*2),H=Math.round(b.y1-b.y0+pad*2);
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W*2}" height="${H*2}" viewBox="${b.x0-pad} ${b.y0-pad} ${W} ${H}"><rect x="${b.x0-pad}" y="${b.y0-pad}" width="${W}" height="${H}" fill="#ffffff"/>${mmSvgInner(m,L,null,true)}</svg>`;
+ const im=new Image();im.onload=()=>{const c=newCanvas(W*2,H*2);c.getContext("2d").drawImage(im,0,0);c.toBlob(bl=>dl("mindmap-"+m.name+".png",bl),"image/png")};im.onerror=()=>toast(T("匯出失敗","Export failed"));im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)}
+
 /* ---------- mini window ---------- */
 function quickNote(D){const el=D.getElementById("qnote");const t=el&&el.value.trim();if(!t)return;const p=ensureProject();p.items.push({id:uid(),type:"note",data:{text:t}});save();el.value="";toast(T("已加入筆記","Note added"));render()}
-const KINDS=[["ask","對話","Chat"],["materials","素材搜尋","Assets"],["colors","配色","Colors"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["imgtool","圖片工具","Image tools"],["comp","構圖分析","Composition"],["flow","設計流程","Workflow"],["tools","我的工具","My tools"],["project","專案","Project"]];
+const KINDS=[["ask","對話","Chat"],["materials","素材搜尋","Assets"],["colors","配色","Colors"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["imgtool","圖片工具","Image tools"],["comp","構圖分析","Composition"],["mind","發想","Ideation"],["flow","設計流程","Workflow"],["tools","我的工具","My tools"],["project","專案","Project"]];
 const winOf=D=>WINS.find(x=>x.w.document===D);
 function renderMini(){WINS=WINS.filter(x=>!x.w.closed);WINS.forEach(renderWin)}
 function renderWin(W){const D=W.w.document,r=D.getElementById("miniroot");if(!r)return;
@@ -1021,7 +1106,7 @@ ${toolbarHtml(true)}
 <div class="askbar" style="margin-top:0"><textarea id="askin" rows="2" placeholder="${T("輸入問題，Enter 送出","Ask, then Enter")}" aria-label="${T("問題","Question")}"></textarea><button class="btn pri" data-act="send">${T("送出","Send")}</button></div>`;
   const ta=D.getElementById("askin");if(ta&&keep)ta.value=keep}
  renderChat();drawGM(D);r.querySelectorAll("[data-mat]").forEach(el=>{const m=MATS.find(x=>x.id===el.dataset.mat);if(m)el.style.cssText=m.css});
- if(W.kind==="project")decorateBoard(r);if(W.kind==="imgtool")drawIT(D);if(W.kind==="comp")drawCP(D);if(D.getElementById("mmout"))calcMM(D)}
+ if(W.kind==="project")decorateBoard(r);if(W.kind==="imgtool")drawIT(D);if(W.kind==="comp")drawCP(D);if(W.kind==="mind")drawMind(D);if(D.getElementById("mmout"))calcMM(D)}
 function initWin(w,pipMode,kind){const d=w.document;document.querySelectorAll('style,link[rel="stylesheet"]').forEach(n=>d.head.appendChild(n.cloneNode(true)));
  const th=document.documentElement.getAttribute("data-theme");if(th)d.documentElement.setAttribute("data-theme",th);d.title=T("畫室小視窗","Atelier mini");
  d.body.innerHTML='<div class="mini" id="miniroot"></div><div class="toast" id="toast" hidden></div>';
@@ -1116,7 +1201,7 @@ V.todo=()=>{const lab={next:["下一步","Next"],api:["需串 API","Needs API"],
 /* ---------- render ---------- */
 function render(){renderNav();renderTop();document.getElementById("view").innerHTML=V[route()]();
   document.querySelectorAll("[data-mat]").forEach(el=>{const m=MATS.find(x=>x.id===el.dataset.mat);if(m)el.style.cssText=m.css});
-  const mm=document.getElementById("mmout");if(mm)calcMM(document);if(route()==="ask")renderChat();if(route()==="project")decorateBoard(document.getElementById("view"));drawGM(document);if(route()==="imgtool")drawIT(document);if(route()==="comp")drawCP(document);renderMini()}
+  const mm=document.getElementById("mmout");if(mm)calcMM(document);if(route()==="ask")renderChat();if(route()==="project")decorateBoard(document.getElementById("view"));drawGM(document);if(route()==="imgtool")drawIT(document);if(route()==="comp")drawCP(document);if(route()==="mind")drawMind(document);renderMini()}
 function calcMM(D){const w=+D.getElementById("mmw").value,h=+D.getElementById("mmh").value,d=+D.getElementById("mmd").value;
   D.getElementById("mmout").textContent=(w>0&&h>0&&d>0)?Math.round(w/25.4*d)+" × "+Math.round(h/25.4*d)+" px":"—"}
 
@@ -1149,7 +1234,13 @@ function drawGM(D){const cv=D.getElementById("gmcv");if(!cv||!GMIMG)return;const
 function decorateBoard(root){root.querySelectorAll('[data-act="rm"]').forEach(b=>{const c=b.closest(".card");if(c){c.draggable=true;c.dataset.item=b.dataset.i}})}
 
 /* ---------- events ---------- */
+function mmZoom(D,f,cx,cy){const el=D.getElementById("mmcv");if(!el)return;const v=MM.view;cx=cx??el.clientWidth/2;cy=cy??el.clientHeight/2;const k=Math.max(.2,Math.min(3,v.k*f));MM.view={k,x:cx-(cx-v.x)*k/v.k,y:cy-(cy-v.y)*k/v.k};docs().forEach(mmDraw)}
 function bind(doc){
+let MD=null;
+doc.addEventListener("pointerdown",ev=>{const svg=ev.target.closest&&ev.target.closest("#mmsvg");if(!svg)return;const g=ev.target.closest("[data-n]"),tg=ev.target.closest("[data-tog]");const id=tg?tg.dataset.tog:g?g.dataset.n:null;const m=mmMap();const n=m&&id?m.nodes.find(x=>x.id===id):null;MD={svg,id,tog:!!tg,sx:ev.clientX,sy:ev.clientY,moved:false,v:{...MM.view},ox:n?n.ox||0:0,oy:n?n.oy||0:0};try{svg.setPointerCapture(ev.pointerId)}catch(e){}});
+doc.addEventListener("pointermove",ev=>{if(!MD)return;const dx=ev.clientX-MD.sx,dy=ev.clientY-MD.sy;if(!MD.moved&&Math.hypot(dx,dy)<5)return;MD.moved=true;const m=mmMap();if(MD.id&&!MD.tog&&m){const n=m.nodes.find(x=>x.id===MD.id);if(n&&n.parent){n.ox=MD.ox+dx/MD.v.k;n.oy=MD.oy+dy/MD.v.k}}else{MM.view={...MD.v,x:MD.v.x+dx,y:MD.v.y+dy}}docs().forEach(mmDraw)});
+doc.addEventListener("pointerup",ev=>{if(!MD)return;const d=MD;MD=null;const m=mmMap();if(!m)return;if(!d.moved){if(d.tog){const n=m.nodes.find(x=>x.id===d.id);if(n){n.collapsed=!n.collapsed;mmRefresh()}}else if(d.id){MM.sel=d.id;docs().forEach(x=>{mmDraw(x);mmPanel(x)})}}else save()});
+doc.addEventListener("wheel",ev=>{const svg=ev.target.closest&&ev.target.closest("#mmsvg");if(!svg)return;ev.preventDefault();const r=svg.getBoundingClientRect();mmZoom(ev.target.ownerDocument,ev.deltaY<0?1.12:1/1.12,ev.clientX-r.left,ev.clientY-r.top)},{passive:false});
 doc.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-act]");if(!b)return;const D=b.ownerDocument;const a=b.dataset.act,i=b.dataset.i,v=b.dataset.v;
   const pal=id=>PALS.find(p=>p.id===id);
@@ -1175,6 +1266,22 @@ doc.addEventListener("click",async ev=>{
    case"wnote":{const el=D.getElementById("wnote");const t=el&&el.value.trim();if(!t)break;const p=ensureProject();p.items.push({id:uid(),type:"note",data:{text:t}});save();el.value="";toast(T("已加入筆記","Note added"));renderTop();break}
    case"wask":{const el=D.getElementById("wask");const q=el&&el.value.trim();if(!q)break;el.value="";askGemini(q);{const W=winOf(D);if(W){W.kind="ask";renderMini()}else location.hash="#ask"}break}
    case"itmode":IT.mode=v;render();break;
+   case"mmnew":{const el=D.getElementById("mmnew"),t=el&&el.value.trim();if(!t){toast(T("請輸入設計主題","Enter a topic"));break}mmSeed(t);MM.strat="";mmAll();break}
+   case"mmext":{const m=mmMap(),n=m&&m.nodes.find(x=>x.id===MM.sel);if(!n)break;const c=mmExtend(m,n);toast(c?T("已加入 "+c+" 個詞彙","Added "+c+" words"):T("詞庫沒有更多了，試試 Gemini 延伸","No more in the word bank. Try Gemini extend"));mmRefresh();break}
+   case"mmgem":{const m=mmMap(),n=m&&m.nodes.find(x=>x.id===MM.sel);if(n)mmGem(m,n);break}
+   case"mmtips":{const m=mmMap(),n=m&&m.nodes.find(x=>x.id===MM.sel);if(!n)break;mmTips(n.text).slice(0,3).forEach(t=>mmAdd(m,n.id,t,"tip"));n.collapsed=false;mmRefresh();break}
+   case"mmadd":case"mmsib":{const m=mmMap(),n=m&&m.nodes.find(x=>x.id===MM.sel);if(!n)break;const par=a==="mmadd"?n.id:n.parent;const c=mmAdd(m,par,T("新想法","New idea"),"word");n.collapsed=false;MM.sel=c.id;mmRefresh();const e=D.getElementById("mmtext");if(e){e.focus();e.select()}break}
+   case"mmdel":{const m=mmMap(),n=m&&m.nodes.find(x=>x.id===MM.sel);if(!n||!n.parent)break;const gone=new Set([n.id]);let ch=true;while(ch){ch=false;m.nodes.forEach(x=>{if(!gone.has(x.id)&&gone.has(x.parent)){gone.add(x.id);ch=true}})}m.nodes=m.nodes.filter(x=>!gone.has(x.id));MM.sel=n.parent;mmRefresh();break}
+   case"mmtog":{const m=mmMap(),n=m&&m.nodes.find(x=>x.id===v);if(n){n.collapsed=!n.collapsed;mmRefresh()}break}
+   case"mmz":if(v==="0"){MM.fit=true;docs().forEach(mmDraw)}else mmZoom(D,v==="1"?1.25:.8);break;
+   case"mmstrat":{const m=mmMap();if(!m)break;MM.strat=mmStrategy(m);docs().forEach(mmOut);break}
+   case"mmsavebrief":{const p=curProj(),m=mmMap(),e=D.getElementById("mmstrat");if(!p||!m||!e)break;p.notes=(p.notes?p.notes+"\n\n":"")+e.value;const kw=m.nodes.filter(n=>n.type==="word"&&n.parent&&n.text.length<=8&&!/^(靈感資源|設計提示|策略)$/.test(n.text)).map(n=>n.text).slice(0,10);const old=(p.keywords||"").split(/[,，、]/).map(x=>x.trim()).filter(Boolean);p.keywords=[...new Set([...old,...kw])].join("、");save();toast(T("已存入專案簡報（備註與風格關鍵字）","Saved to the brief (notes and keywords)"));break}
+   case"mmcopy":{const e=D.getElementById("mmstrat");if(e)D.defaultView.navigator.clipboard.writeText(e.value).then(()=>toast(T("已複製","Copied")),()=>toast(T("無法複製","Could not copy")));break}
+   case"mmanalyze":{const m=mmMap();if(m)mmAnalyze(m);break}
+   case"mmchal":{const m=mmMap();if(!m)break;const w=m.nodes.filter(n=>n.type==="word"&&n.parent&&!/^(靈感資源|設計提示|策略)$/.test(n.text)).map(n=>n.text).sort(()=>Math.random()-.5).slice(0,3);if(w.length<2){toast(T("請先延伸出更多詞彙","Extend more words first"));break}const r=m.nodes.find(n=>!n.parent);const c=mmAdd(m,r.id,T("挑戰：","Challenge: ")+w.join(" × "),"tip");MM.sel=c.id;mmRefresh();toast(T("已加入隨機挑戰：用一張圖同時表現","Challenge added: show all in one image"));break}
+   case"mmpng":{const m=mmMap();if(m)mmPng(m);break}
+   case"mmmd":{const m=mmMap();if(m)dl("mindmap-"+m.name+".md",new Blob([mmStrategy(m)+"\n\n## "+T("心智圖大綱","Outline")+"\n"+mmOutline(m)],{type:"text/markdown"}));break}
+   case"mmdelmap":{const p=curProj(),m=mmMap();if(!p||!m)break;if(!D.defaultView.confirm(T("刪除這張心智圖？","Delete this map?")))break;p.maps=p.maps.filter(x=>x.id!==m.id);p.mapCur=p.maps[0]?p.maps[0].id:"";MM.sel=null;MM.fit=true;MM.strat="";mmAll();break}
    case"flstart":{const p=curProj();if(!p)break;p.flow=flowTemplate();flAfter();break}
    case"flreset":{const p=curProj();if(!p)break;if(!D.defaultView.confirm(T("重設會清除目前流程的進度與方案，確定嗎？","Reset clears progress and options. Continue?")))break;p.flow=flowTemplate();flAfter();break}
    case"flstop":{const p=curProj();if(!p)break;if(!D.defaultView.confirm(T("停用後會移除流程與進度，確定嗎？","This removes the workflow and its progress. Continue?")))break;delete p.flow;flAfter();break}
@@ -1285,6 +1392,11 @@ doc.addEventListener("change",ev=>{const t=ev.target;if(t.id==="minikind"){const
   if(t.id==="gmfile"&&t.files[0]){loadImgFile(t.files[0]).then(im=>{GMIMG=im;render()}).catch(()=>toast(T("無法讀取這張圖片","Could not read that image")))}
   if(t.id==="boardimg"&&t.files.length){const p=ensureProject();const fs=[...t.files];(async()=>{for(const f of fs){try{p.items.push({id:uid(),type:"image",data:{src:await fileToThumb(f),name:f.name}})}catch(e){toast(T("無法讀取圖片 ","Could not read ")+f.name)}}save();render()})()}
   if(t.id==="exfile"&&t.files[0]){const u=URL.createObjectURL(t.files[0]);const im=new Image();im.onload=()=>{EX=extract(im);URL.revokeObjectURL(u);render()};im.onerror=()=>toast(T("無法讀取這張圖片","Could not read that image"));im.src=u}
+  if(t.dataset&&t.dataset.mm){const p=curProj(),m=mmMap(),k=t.dataset.mm;
+   if(k==="mapsel"){if(p){p.mapCur=t.value;MM.sel=null;MM.fit=true;MM.strat="";mmAll()}return}
+   const n=m&&m.nodes.find(x=>x.id===MM.sel);if(n){if(k==="text"){n.text=t.value.trim()||n.text;if(!n.parent)m.name=n.text;if(n.type==="link"&&!n.q)n.q=n.text;mmAll()}
+    else if(k==="type"){n.type=t.value;if(t.value==="link"&&!n.site){n.site="google";n.q=n.q||n.text}mmRefresh()}
+    else if(k==="note")save()}return}
   if(t.dataset&&t.dataset.fl){const s=flStep(t.dataset.i);if(s){const k=t.dataset.fl;
    if(k==="optimg"&&t.files[0]){if(s.opts.length>=8){toast(T("最多 8 個方案","Up to 8 options"));return}fileToThumb(t.files[0],480).then(src=>{s.opts.push({id:flId(),name:T("方案 ","Option ")+String.fromCharCode(65+s.opts.length),note:"",img:src});flAfter()}).catch(()=>toast(T("無法讀取這張圖片","Could not read that image")));return}
    if(k==="name")s.name=t.value;else if(k==="tip")s.tip=t.value;else if(k==="note")s.note=t.value;else if(k==="tool"){s.tool=t.value;flAfter();return}else if(k==="multi"){s.multi=t.checked;flAfter();return}
