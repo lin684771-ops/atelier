@@ -216,6 +216,10 @@ canvas{max-width:100%}
 .toolbar select{padding:6px 8px}
 .tokinfo{font-size:12px;color:var(--muted)}
 .wbar{display:flex;gap:6px;align-items:center}
+.cprow{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}.cplab{width:84px;flex:none}.cpbar{position:relative;flex:1;height:10px;background:var(--line);border-radius:6px}.cpbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.cpbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.7}.cprow b{width:28px;text-align:right}.cpd{width:44px;font-size:12px}
+.cpsw{display:inline-block;width:22px;height:22px;border-radius:5px;border:1px solid var(--line);vertical-align:middle;margin-right:4px}.cplist{padding-left:18px;margin:6px 0}.cplist li{margin:6px 0}
+.cpcmp{display:flex;gap:10px;flex-wrap:wrap}.cpcmp figure{margin:0;flex:1;min-width:130px}.cpcmp img{width:100%;border-radius:8px;border:1px solid var(--line)}.cpcmp figcaption,.cpforms figcaption{font-size:12px;color:var(--muted);margin-top:2px}
+.cpforms{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}.cpforms figure{margin:0}.cpforms canvas{width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
 .draghint{display:flex;justify-content:center;gap:8px;font-size:11px;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:3px 8px;letter-spacing:.04em}
 @media (max-width:1180px){.dash{grid-template-columns:repeat(2,minmax(0,1fr))}.w-l{grid-column:span 2}}
 @media (max-width:700px){.dash{grid-template-columns:1fr}.w-m,.w-l{grid-column:auto}}
@@ -466,12 +470,12 @@ const cssVars=c=>":root{\n"+c.map((h,i)=>"  --c"+(i+1)+": "+h+";").join("\n")+"\
 function links(q){const s=q.trim();if(!s)return"";return'<div class="links">'+PLAT.map(p=>'<a href="'+esc(p[3](s))+'" target="_blank" rel="noopener"><b>'+p[0]+'</b><small>'+tr([p[1],p[2]])+' ↗</small></a>').join("")+"</div>"}
 
 /* ---------- views ---------- */
-const NAV=[["home","首頁","Home"],["colors","配色","Colors"],["materials","素材","Assets"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["imgtool","圖片工具","Image tools"],["ask","問 Gemini","Ask Gemini"],["project","專案","Projects"],["todo","待辦","Roadmap"]];
+const NAV=[["home","首頁","Home"],["colors","配色","Colors"],["materials","素材","Assets"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["imgtool","圖片工具","Image tools"],["comp","構圖分析","Composition"],["ask","問 Gemini","Ask Gemini"],["project","專案","Projects"],["todo","待辦","Roadmap"]];
 function renderNav(){const r=route();document.getElementById("nav").innerHTML=NAV.map(n=>'<a href="#'+n[0]+'"'+(r===n[0]?' aria-current="page"':"")+">"+T(n[1],n[2])+"</a>").join("");
   document.getElementById("foot").textContent=T("資料存在這個瀏覽器，換裝置不會同步。","Data lives in this browser and does not sync across devices.");
   document.title=T("畫室資料庫","Atelier Library");document.documentElement.lang=state.lang==="zh"?"zh-Hant":"en"}
 function renderTop(){const o=state.projects.map(p=>'<option value="'+p.id+'"'+(p.id===state.cur?" selected":"")+">"+esc(p.name)+" ("+p.items.length+")</option>").join("");
-  document.getElementById("top").innerHTML='<label for="projsel">'+T("目前專案","Current project")+'</label><select id="projsel" data-bind="cur">'+(o||'<option value="">'+T("尚無專案","No project yet")+"</option>")+'</select><button class="btn" data-act="mini">'+T("浮動視窗","Floating window")+'</button><button class="btn" data-act="newwin">'+T("＋ 獨立視窗","+ Window")+'</button><button class="btn" data-act="lang">'+(state.lang==="zh"?"EN":"中文")+"</button>"}
+  document.getElementById("top").innerHTML='<label for="projsel">'+T("目前專案","Current project")+'</label><select id="projsel" data-bind="cur">'+(o||'<option value="">'+T("尚無專案","No project yet")+"</option>")+'</select><button class="btn" data-act="newwin">'+T("＋ 獨立視窗","+ Window")+'</button><button class="btn sm" data-act="mini" title="'+T("瀏覽器唯一能永遠置頂的視窗（僅 Chrome / Edge）","The only window the browser can keep on top (Chrome / Edge only)")+'">'+T("置頂模式","On-top mode")+'</button><button class="btn" data-act="lang">'+(state.lang==="zh"?"EN":"中文")+"</button>"}
 function route(){const h=location.hash.slice(1);return(NAV.some(n=>n[0]===h)||h==="pitch")?h:"home"}
 
 const V={};
@@ -796,14 +800,181 @@ V.imgtool=()=>{const p=curProj();const imgs=p?p.items.filter(i=>i.type==="image"
 <div class="field"><label for="itpal">${T("配色","Palette")}</label><select id="itpal"><option value="auto"${IT.pal==="auto"?" selected":""}>${T("依風格預設","Style default")}</option>${G?`<option value="gen"${IT.pal==="gen"?" selected":""}>${T("生成配色","Generated palette")}</option>`:""}${PALS.map(x=>`<option value="${x.id}"${IT.pal===x.id?" selected":""}>${tr(x.n)}</option>`).join("")}</select></div>${sl("itamt",T("強度","Strength"),0,100,IT.amt)}</div></div>
 <div class="btns"><button class="btn pri" data-act="itsave">${T("存入專案圖片","Save to project")}</button><button class="btn" data-act="itdl">${T("下載 PNG","Download PNG")}</button><button class="btn" data-act="itreset">${T("重設","Reset")}</button></div>`};
 
+/* ---------- composition analysis ---------- */
+let CP={img:null,M:null,base:null,ai:null,busy:false,forms:null,ov:{thirds:true,gold:false,focus:true,flow:true,heat:false,zone:false,ai:true}};
+const cl01=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const cpHex=(r,g,b)=>"#"+[r,g,b].map(x=>Math.round(cl01(x,0,255)).toString(16).padStart(2,"0")).join("");
+const CPSIDE={t:["上緣","top"],b:["下緣","bottom"],l:["左緣","left"],r:["右緣","right"]};
+function analyzeComp(src){
+ const k=Math.min(1,160/Math.max(src.width,src.height));const w=Math.max(8,Math.round(src.width*k)),h=Math.max(8,Math.round(src.height*k));
+ const c=newCanvas(w,h);const cx0=c.getContext("2d");cx0.drawImage(src,0,0,w,h);const d=cx0.getImageData(0,0,w,h).data;const N=w*h;
+ const L=new Float32Array(N),S=new Float32Array(N),Hu=new Float32Array(N);const hist=new Array(32).fill(0);let sumL=0,sumS=0;
+ for(let i=0;i<N;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];L[i]=.299*r+.587*g+.114*b;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);S[i]=mx?(mx-mn)/mx:0;
+  let hu=0;if(mx!==mn){const dd=mx-mn;hu=mx===r?((g-b)/dd)%6:mx===g?(b-r)/dd+2:(r-g)/dd+4;hu*=60;if(hu<0)hu+=360}Hu[i]=hu;hist[Math.min(31,L[i]>>3)]++;sumL+=L[i];sumS+=S[i]}
+ const meanL=sumL/N,meanS=sumS/N;let vv=0;for(let i=0;i<N;i++)vv+=(L[i]-meanL)**2;const stdL=Math.sqrt(vv/N);
+ const sh=hist.slice(0,10).reduce((a,b)=>a+b,0)/N,hi=hist.slice(22).reduce((a,b)=>a+b,0)/N,mid=Math.max(0,1-sh-hi);
+ /* colors */
+ const bk=new Map();for(let i=0;i<N;i++){const key=((d[i*4]>>4)<<8)|((d[i*4+1]>>4)<<4)|(d[i*4+2]>>4);let o=bk.get(key);if(!o){o={n:0,r:0,g:0,b:0};bk.set(key,o)}o.n++;o.r+=d[i*4];o.g+=d[i*4+1];o.b+=d[i*4+2]}
+ const cl=[];for(const o of[...bk.values()].sort((a,b)=>b.n-a.n)){const r=o.r/o.n,g=o.g/o.n,b=o.b/o.n;const f=cl.find(q=>Math.hypot(q.r-r,q.g-g,q.b-b)<56);if(f){const t=f.n+o.n;f.r=(f.r*f.n+r*o.n)/t;f.g=(f.g*f.n+g*o.n)/t;f.b=(f.b*f.n+b*o.n)/t;f.n=t}else cl.push({r,g,b,n:o.n})}
+ cl.sort((a,b)=>b.n-a.n);const main=cl.filter(q=>q.n/N>=.02);const colors=(main.length?main:cl).slice(0,6).map(q=>({hex:cpHex(q.r,q.g,q.b),p:q.n/N}));
+ let hx=0,hy=0,ws=0,warm=0;for(let i=0;i<N;i++){const a=Hu[i]*Math.PI/180;hx+=S[i]*Math.cos(a);hy+=S[i]*Math.sin(a);ws+=S[i];if(Hu[i]<70||Hu[i]>330)warm+=S[i]}
+ const hueSpread=ws?1-Math.hypot(hx,hy)/ws:0,warmth=ws?warm/ws:.5;
+ /* gradients */
+ const gx=new Float32Array(N),gy=new Float32Array(N),gm=new Float32Array(N);let gsum=0;
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x;gx[p]=(L[p+1]-L[p-1])/2;gy[p]=(L[p+w]-L[p-w])/2;gm[p]=Math.hypot(gx[p],gy[p]);gsum+=gm[p]}
+ const edgeMean=gsum/N;
+ /* saliency */
+ const integ=f=>{const I=new Float64Array((w+1)*(h+1));for(let y=0;y<h;y++){let row=0;for(let x=0;x<w;x++){row+=f(y*w+x);I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+row}}return I};
+ const IR=integ(i=>d[i*4]),IG=integ(i=>d[i*4+1]),IB=integ(i=>d[i*4+2]);
+ const bm=(I,x,y,r)=>{const x0=Math.max(0,x-r),x1=Math.min(w,x+r+1),y0=Math.max(0,y-r),y1=Math.min(h,y+r+1);return(I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0])/((x1-x0)*(y1-y0))};
+ const sal=new Float32Array(N);let smax=1e-6;const R2=Math.max(6,Math.round(Math.max(w,h)/6));
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x;const a=Math.hypot(bm(IR,x,y,1)-bm(IR,x,y,R2),bm(IG,x,y,1)-bm(IG,x,y,R2),bm(IB,x,y,1)-bm(IB,x,y,R2))+gm[p]*.6;sal[p]=a;if(a>smax)smax=a}
+ let stot=0;for(let i=0;i<N;i++){sal[i]=Math.pow(sal[i]/smax,1.5);stot+=sal[i]}stot=stot||1e-6;
+ let cx=0,cy=0,sl=0,st=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const s=sal[y*w+x];cx+=s*x;cy+=s*y;if(x>=w/2)sl+=s;if(y>=h/2)st+=s}
+ cx/=stot*w;cy/=stot*h;const balLR=(2*sl/stot-1),balTB=(2*st/stot-1);
+ let vx=0,vy=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const s=sal[y*w+x];vx+=s*(x/w-cx)**2;vy+=s*(y/h-cy)**2}const spread=Math.sqrt((vx+vy)/stot);
+ /* foci */
+ const tmp=Float32Array.from(sal),foci=[],rad=Math.min(w,h)*.18;
+ for(let n=0;n<3;n++){let bi=0,bv=-1;for(let i=0;i<N;i++)if(tmp[i]>bv){bv=tmp[i];bi=i}if(bv<=.05)break;const fx=bi%w,fy=(bi/w)|0;foci.push({x:fx/w,y:fy/h,v:bv});
+  for(let y=Math.max(0,fy-rad|0);y<Math.min(h,fy+rad);y++)for(let x=Math.max(0,fx-rad|0);x<Math.min(w,fx+rad);x++)if(Math.hypot(x-fx,y-fy)<rad)tmp[y*w+x]=0}
+ /* structure tensor */
+ let jxx=0,jyy=0,jxy=0;for(let i=0;i<N;i++){const s=sal[i];jxx+=s*gx[i]*gx[i];jyy+=s*gy[i]*gy[i];jxy+=s*gx[i]*gy[i]}
+ const coh=(jxx+jyy)>1e-6?Math.hypot(jxx-jyy,2*jxy)/(jxx+jyy):0;const ang=.5*Math.atan2(2*jxy,jxx-jyy);
+ /* symmetry, whitespace */
+ let md=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++)md+=Math.abs(L[y*w+x]-L[y*w+(w-1-x)]);const sym=cl01(100*(1-md/N/255*3.2));
+ let empty=0,cells=0;const cs=8;for(let y=0;y+cs<=h;y+=cs)for(let x=0;x+cs<=w;x+=cs){let m=0,m2=0;for(let yy=0;yy<cs;yy++)for(let xx=0;xx<cs;xx++){const v=L[(y+yy)*w+x+xx];m+=v;m2+=v*v}m/=cs*cs;if(m2/(cs*cs)-m*m<30)empty++;cells++}
+ const white=cl01(100*empty/Math.max(1,cells));
+ /* crowding by side */
+ const mg=Math.max(2,Math.round(Math.min(w,h)*.07));const sd={t:0,b:0,l:0,r:0};
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const e=gm[y*w+x];if(y<mg)sd.t+=e;if(y>=h-mg)sd.b+=e;if(x<mg)sd.l+=e;if(x>=w-mg)sd.r+=e}
+ const per={t:w*mg,b:w*mg,l:h*mg,r:h*mg};const crowdSides=[];let crowdMax=0;
+ for(const s of"tblr"){const rt=edgeMean>0?(sd[s]/per[s])/edgeMean:0;if(rt>crowdMax)crowdMax=rt;if(rt>1.6)crowdSides.push(s)}
+ /* depth */
+ let fn=0,bn=0,fe=0,be=0,fs=0,bs=0,fl=0,bl=0;for(let i=0;i<N;i++){if(sal[i]>.45){fn++;fe+=gm[i];fs+=S[i];fl+=L[i]}else{bn++;be+=gm[i];bs+=S[i];bl+=L[i]}}
+ let sep=0;if(fn>N*.01&&bn>N*.01){sep=Math.min(1,Math.abs(fe/fn-be/bn)/8)*.4+Math.min(1,Math.abs(fs/fn-bs/bn)*3)*.3+Math.min(1,Math.abs(fl/fn-bl/bn)/60)*.3}
+ let tL=0,bL=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(y<h/3)tL+=L[y*w+x];if(y>=2*h/3)bL+=L[y*w+x]}const vg=Math.min(1,Math.abs(tL-bL)/(N/3)/255*3);
+ const depth=cl01(100*(sep*.65+vg*.35));
+ /* path */
+ let pathS=40;if(foci.length>=2){let tt=0,tn=0;for(let i=1;i<foci.length-1;i++){const a1=Math.atan2(foci[i].y-foci[i-1].y,foci[i].x-foci[i-1].x),a2=Math.atan2(foci[i+1].y-foci[i].y,foci[i+1].x-foci[i].x);let da=Math.abs(a2-a1);if(da>Math.PI)da=2*Math.PI-da;tt+=da;tn++}pathS=tn?100*(1-tt/tn/Math.PI):70}
+ const flow=cl01(coh*160*.5+pathS*.5);
+ const thirds=foci[0]?cl01(100*(1-Math.min(...[1/3,2/3].flatMap(a=>[1/3,2/3].map(b=>Math.hypot(foci[0].x-a,foci[0].y-b))))/.3)):0;
+ const colorFactor=cl01(main.length/12*100);const complexity=cl01(.6*cl01(edgeMean*5)+.4*colorFactor);
+ const light=cl01(stdL/75*100*((sh>.08&&hi>.04)?1:.65));const contrast=cl01(stdL/70*70+hueSpread*30);
+ const order=cl01(.35*sym+.25*thirds+.2*(100-complexity)+.2*(100-colorFactor));
+ const cl_=(v)=>cl01(v*100);
+ const styles={cute:cl_(.35*cl01((meanL-110)/90,0,1)+.25*(1-Math.min(1,Math.abs(meanS-.35)/.35))+.2*(1-Math.min(1,stdL/70))+.2*(1-complexity/100)),
+  order,power:cl_(.4*Math.min(1,stdL/80)+.3*(1-meanL/255)+.3*meanS),
+  calm:cl_(.35*(1-Math.min(1,stdL/80))+.25*(1-meanS)+.2*(1-complexity/100)+.2*(1-warmth)),
+  lux:cl_(.4*colorFactor/100+.3*meanS+.3*complexity/100),
+  retro:cl_(.4*(1-Math.min(1,Math.abs(meanS-.3)/.3))+.3*warmth+.3*(1-Math.min(1,Math.abs(meanL-120)/120)))};
+ const M={w,h,hist,sh,mid,hi,meanL,stdL,meanS,colors,colorCount:main.length,foci,cx,cy,coh,ang,balLR,balTB,spread,sym,thirds,white,crowdSides,crowdMax,depth,flow,light,contrast,complexity,colorFactor,order,styles,warmth,hueSpread,sal};
+ M.problems=cpProblems(M);return M}
+const rgnName=(x,y)=>T(["左上","上方","右上","左側","中央","右側","左下","下方","右下"][Math.min(2,y*3|0)*3+Math.min(2,x*3|0)],["top-left","top","top-right","left","center","right","bottom-left","bottom","bottom-right"][Math.min(2,y*3|0)*3+Math.min(2,x*3|0)]);
+function cpProblems(M){const P=[],add=(id,sev,msg,fix,at)=>P.push({id,sev,msg,fix,at});
+ if(M.colorCount>12)add("colors",2,T("主要色多達 "+M.colorCount+" 種，畫面顯得雜亂","About "+M.colorCount+" main colors make the image busy"),T("收斂到 4–6 色：選一個主色、一個輔色、一個點綴色，其餘用它們的明暗變化","Reduce to 4–6: one main, one support, one accent, then use tints and shades of them"));
+ else if(M.colorCount>8)add("colors",1,T("主要色有 "+M.colorCount+" 種，偏多","About "+M.colorCount+" main colors, on the high side"),T("合併相近的顏色，讓色相集中在 2–3 個區間","Merge similar colors so hues sit in 2–3 groups"));
+ if(M.foci.length>=3&&M.foci[1].v/M.foci[0].v>.8&&M.foci[2].v/M.foci[0].v>.6)add("focus",2,T("有 3 個以上強度相近的焦點，視線不知道先看哪裡","3+ focal points compete with similar strength"),T("挑一個主焦點，其餘降低對比、飽和度或細節","Pick one main focus and lower contrast, saturation or detail on the others"),M.foci[1]);
+ else if(M.foci.length>=2&&M.foci[1].v/M.foci[0].v>.9)add("focus",1,T("有兩個焦點強度幾乎相同","Two focal points have almost equal strength"),T("讓其中一個更突出，另一個退為輔助","Make one clearly dominant and the other supporting"),M.foci[1]);
+ if(M.complexity>70&&M.order<45)add("messy",2,T("細節密度高且缺乏秩序，排版偏亂","Dense detail with little order: the layout looks messy"),T("增加留白或用大色塊分組，把相似元素對齊","Add breathing room or group elements with big shapes and align similar ones"));
+ if(M.crowdSides.length)add("crowd",1,T("邊緣太擠："+M.crowdSides.map(s=>CPSIDE[s][0]).join("、"),"Crowded edges: "+M.crowdSides.map(s=>CPSIDE[s][1]).join(", ")),T("把主要元素往內收，或讓畫面外緣留出空間","Pull key elements inward and leave room at the frame edge"));
+ if(M.stdL<35)add("flat",2,T("明暗差太小，畫面偏平","Low light–dark range: the image looks flat"),T("加深最暗處、提亮最亮處，至少讓畫面有一個明顯的暗部與亮部","Deepen the darks and lift the lights so both clearly exist"));
+ if(M.meanL<65)add("dark",1,T("整體偏暗","Overall too dark"),T("在焦點處補一個亮部，或整體抬高中間調","Add a highlight at the focus or lift the midtones"));
+ if(M.meanL>195)add("bright",1,T("整體偏亮、缺少暗部","Overall too bright with no real darks"),T("在焦點周圍加入暗部或陰影來建立重量","Add darks or shadows around the focus for weight"));
+ if(Math.abs(M.balLR)>.3)add("balLR",1,T("視覺重量偏"+(M.balLR>0?"右":"左")+"側","Visual weight leans "+(M.balLR>0?"right":"left")),T("在另一側補一個較小但較亮或較飽和的元素來平衡","Balance with a smaller but brighter or more saturated element on the other side"));
+ if(Math.abs(M.balTB)>.3)add("balTB",1,T("視覺重量偏"+(M.balTB>0?"下":"上")+"方","Visual weight leans "+(M.balTB>0?"down":"up")),T("調整焦點的高度，或在另一端補輔助元素","Move the focus vertically or add a supporting element at the other end"));
+ if(M.depth<25)add("depth",1,T("前後感弱，前景與背景沒拉開","Weak depth: foreground and background are not separated"),T("前景提高對比與細節，背景降低飽和與細節並偏冷","Raise contrast and detail up front; lower saturation and detail in back and shift it cooler"));
+ if(M.foci.length>=3&&M.coh<.15)add("flow",1,T("視覺動線不明確","The reading path is unclear"),T("用線條、方向或明暗把視線從主焦點引到次焦點","Use lines, direction or value to lead the eye from the main to the secondary focus"));
+ if(M.meanS>.75)add("sat",1,T("整體飽和度過高，容易刺眼","Saturation too high overall"),T("只保留焦點高飽和，其他區域降低 20–30%","Keep high saturation only at the focus and drop the rest by 20–30%"));
+ return P}
+function cpSlim(M){const o={...M};delete o.sal;return o}
+function cpBars(M,ai){const st={...M.styles};if(ai&&ai.style)for(const k in st)if(typeof ai.style[k]==="number")st[k]=Math.round((st[k]+cl01(ai.style[k]))/2);
+ return{
+ stats:[["flow","視覺流動","Visual flow",M.flow],["depth","前後感","Depth",M.depth],["light","光影","Light & shadow",M.light],["contrast","對比","Contrast",M.contrast],["complex","複雜度","Complexity",M.complexity],["color","色彩豐富度","Color richness",M.colorFactor],["order","秩序感","Order",M.order],["white","留白","Whitespace",M.white]],
+ tone:[["cute","可愛","Cute",st.cute],["order2","秩序","Orderly",st.order],["power","力量","Powerful",st.power],["calm","寧靜","Calm",st.calm],["lux","華麗","Ornate",st.lux],["retro","復古","Retro",st.retro]]}}
+const cpCol=v=>v>=70?"var(--accent)":v>=40?"#6a8caf":"#9aa";
+function cpBarRows(rows,baseRows){return rows.map((r,i)=>{const v=Math.round(r[3]);const b=baseRows?Math.round(baseRows[i][3]):null;const dl=b==null?"":v-b;
+ return`<div class="cprow"><span class="cplab">${T(r[1],r[2])}</span><div class="cpbar" role="img" aria-label="${T(r[1],r[2])} ${v}"><i style="width:${v}%;background:${cpCol(v)}"></i>${b!=null?`<u style="left:${b}%"></u>`:""}</div><b>${v}</b>${b!=null?`<span class="cpd" style="color:${dl>0?"#2a8a4a":dl<0?"#c0392b":"var(--muted)"}">${dl>0?"▲+"+dl:dl<0?"▼"+dl:"＝"}</span>`:""}</div>`}).join("")}
+function cpPalette(M){const c=M.colors;if(!c.length)return[];if(M.colorCount>8)return c.slice(0,5).map(x=>x.hex);
+ const[h,s,l]=hexToHsl(c[0].hex);return[c[0].hex,hslToHex(h+180,Math.max(55,s),55),hslToHex(h+30,s*.8,l),hslToHex(h,12,Math.min(92,l+35)),hslToHex(h,25,Math.max(12,l-35))]}
+/* ----- forms (形衍九章) ----- */
+const CPFORMS=[["geo","幾何","Geometric"],["line","線稿","Line art"],["flat","平塗","Flat color"],["sil","剪影","Silhouette"],["dots","點描","Halftone dots"],["mosaic","馬賽克","Mosaic"],["grad","漸層","Gradient wash"],["blocks","色塊分割","Color blocks"],["symbol","極簡符號","Minimal symbols"]];
+function cpForm(id,src){const w=src.width,h=src.height,out=newCanvas(w,h),x=out.getContext("2d");const raw=src.getContext("2d").getImageData(0,0,w,h);const d=raw.data;const lum=i=>d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+ if(id==="line")return styleCanvas(src,"line",100,null);if(id==="dots")return styleCanvas(src,"halftone",100,null);if(id==="mosaic")return styleCanvas(src,"pixel",100,null);
+ if(id==="flat"){const q=kuwahara(d,w,h,3);posterize(q,4);const o=x.createImageData(w,h);o.data.set(q);x.putImageData(o,0,0);return out}
+ if(id==="sil"){const a=[];for(let i=0;i<w*h;i++)a.push(lum(i));const med=a.slice().sort((p,q)=>p-q)[a.length>>1];x.fillStyle="#f2efe8";x.fillRect(0,0,w,h);const o=x.getImageData(0,0,w,h);for(let i=0;i<w*h;i++)if(a[i]<med){o.data[i*4]=27;o.data[i*4+1]=27;o.data[i*4+2]=31}x.putImageData(o,0,0);return out}
+ if(id==="grad"){const s=newCanvas(8,Math.max(2,Math.round(8*h/w)));const sx=s.getContext("2d");sx.drawImage(src,0,0,s.width,s.height);x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(s,0,0,w,h);return out}
+ const cs=Math.max(6,Math.round(Math.max(w,h)/26));const avg=(x0,y0,x1,y1)=>{let r=0,g=0,b=0,n=0;for(let yy=Math.max(0,y0);yy<Math.min(h,y1);yy++)for(let xx=Math.max(0,x0);xx<Math.min(w,x1);xx++){const i=(yy*w+xx)*4;r+=d[i];g+=d[i+1];b+=d[i+2];n++}return n?[r/n,g/n,b/n]:[0,0,0]};
+ if(id==="geo"){x.fillStyle="#f6f3ec";x.fillRect(0,0,w,h);for(let y=0;y<h;y+=cs)for(let xx=0;xx<w;xx+=cs){const[r,g,b]=avg(xx,y,xx+cs,y+cs),l=r*.299+g*.587+b*.114;x.fillStyle=cpHex(r,g,b);const cx=xx+cs/2,cy=y+cs/2,u=cs*.46;x.beginPath();
+   if(l<85){x.moveTo(cx,cy-u);x.lineTo(cx+u,cy+u);x.lineTo(cx-u,cy+u);x.closePath()}else if(l<170)x.rect(cx-u,cy-u,u*2,u*2);else x.arc(cx,cy,u,0,7);x.fill()}return out}
+ if(id==="symbol"){const base=(CP.M&&CP.M.colors[0])?CP.M.colors[0].hex:"#222";x.fillStyle="#f6f3ec";x.fillRect(0,0,w,h);x.fillStyle=base;const c2=cs*1.4;for(let y=0;y<h;y+=c2)for(let xx=0;xx<w;xx+=c2){const[r,g,b]=avg(xx,y,xx+c2,y+c2),dk=1-(r*.299+g*.587+b*.114)/255;const rd=dk*c2*.5;if(rd>c2*.08){x.beginPath();x.arc(xx+c2/2,y+c2/2,rd,0,7);x.fill()}}return out}
+ if(id==="blocks"){let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;const g=Math.max(8,Math.round(Math.max(w,h)/11)),cx=Math.ceil(w/g),cy=Math.ceil(h/g);const seeds=[];for(let j=0;j<cy;j++)for(let i=0;i<cx;i++){const sx=Math.min(w-1,(i+rnd())*g),sy=Math.min(h-1,(j+rnd())*g);const k=(Math.floor(sy)*w+Math.floor(sx))*4;seeds.push([sx,sy,d[k],d[k+1],d[k+2]])}
+  const o=x.createImageData(w,h);for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const ci=Math.floor(xx/g),cj=Math.floor(yy/g);let bd=1e9,bs=null;for(let j=Math.max(0,cj-1);j<=Math.min(cy-1,cj+1);j++)for(let i=Math.max(0,ci-1);i<=Math.min(cx-1,ci+1);i++){const s=seeds[j*cx+i],dd=(s[0]-xx)**2+(s[1]-yy)**2;if(dd<bd){bd=dd;bs=s}}const k=(yy*w+xx)*4;o.data[k]=bs[2];o.data[k+1]=bs[3];o.data[k+2]=bs[4];o.data[k+3]=255}x.putImageData(o,0,0);return out}
+ return src}
+/* ----- drawing ----- */
+function cpArrow(x,a,b,col,s,dash){x.strokeStyle=col;x.fillStyle=col;x.lineWidth=2.2*s;x.setLineDash(dash?[6*s,4*s]:[]);x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();x.setLineDash([]);const an=Math.atan2(b[1]-a[1],b[0]-a[0]),hl=9*s;x.beginPath();x.moveTo(b[0],b[1]);x.lineTo(b[0]-hl*Math.cos(an-.45),b[1]-hl*Math.sin(an-.45));x.lineTo(b[0]-hl*Math.cos(an+.45),b[1]-hl*Math.sin(an+.45));x.closePath();x.fill()}
+function drawCP(D){const cv=D&&D.getElementById("cpcv");if(!cv)return;
+ if(!CP.img){cv.style.display="none";const r0=D.getElementById("cpres");if(r0)r0.innerHTML="";const f0=D.getElementById("cpformp");if(f0)f0.style.display="none";return}
+ const im=CP.img,W=im.width,H=im.height,M=CP.M,s=Math.max(1,W/420);cv.width=W;cv.height=H;cv.style.display="block";const x=cv.getContext("2d");x.drawImage(im,0,0);const ov=CP.ov;
+ if(ov.zone){const id=x.getImageData(0,0,W,H),p=id.data;for(let i=0;i<W*H;i++){const l=p[i*4]*.299+p[i*4+1]*.587+p[i*4+2]*.114;if(l<80){p[i*4]=p[i*4]*.45+30;p[i*4+1]=p[i*4+1]*.45+40;p[i*4+2]=p[i*4+2]*.45+150}else if(l>=176){p[i*4]=p[i*4]*.55+115;p[i*4+1]=p[i*4+1]*.55+85;p[i*4+2]=p[i*4+2]*.55+10}}x.putImageData(id,0,0)}
+ if(ov.heat){const hc=newCanvas(M.w,M.h),hx=hc.getContext("2d"),hd=hx.createImageData(M.w,M.h);for(let i=0;i<M.w*M.h;i++){hd.data[i*4]=255;hd.data[i*4+1]=60;hd.data[i*4+2]=40;hd.data[i*4+3]=Math.min(210,M.sal[i]*260)}hx.putImageData(hd,0,0);x.imageSmoothingEnabled=true;x.drawImage(hc,0,0,W,H)}
+ x.save();x.shadowColor="rgba(0,0,0,.55)";x.shadowBlur=3*s;
+ if(ov.thirds){x.strokeStyle="rgba(255,255,255,.9)";x.lineWidth=1.4*s;for(const t of[1/3,2/3]){x.beginPath();x.moveTo(W*t,0);x.lineTo(W*t,H);x.moveTo(0,H*t);x.lineTo(W,H*t);x.stroke()}}
+ if(ov.gold){x.strokeStyle="rgba(255,214,70,.95)";x.lineWidth=1.4*s;x.setLineDash([6*s,5*s]);for(const t of[.382,.618]){x.beginPath();x.moveTo(W*t,0);x.lineTo(W*t,H);x.moveTo(0,H*t);x.lineTo(W,H*t);x.stroke()}x.setLineDash([])}
+ x.restore();
+ const fr=Math.min(W,H)*.045;
+ if(ov.flow&&M.foci.length>1){for(let i=0;i<M.foci.length-1;i++){const a=[M.foci[i].x*W,M.foci[i].y*H],b=[M.foci[i+1].x*W,M.foci[i+1].y*H];const an=Math.atan2(b[1]-a[1],b[0]-a[0]);cpArrow(x,[a[0]+fr*Math.cos(an),a[1]+fr*Math.sin(an)],[b[0]-fr*Math.cos(an),b[1]-fr*Math.sin(an)],"#19d3e6",s)}}
+ if(ov.focus){M.foci.forEach((f,i)=>{x.strokeStyle="#ff2d95";x.lineWidth=2.6*s;x.beginPath();x.arc(f.x*W,f.y*H,fr,0,7);x.stroke();x.fillStyle="#ff2d95";x.font="bold "+Math.round(13*s)+"px sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(i+1,f.x*W,f.y*H)})}
+ const ai=CP.ai;if(ov.ai&&ai){const pts=(ai.flowPoints||[]).map(p=>[p[0]*W,p[1]*H]);for(let i=0;i<pts.length-1;i++)cpArrow(x,pts[i],pts[i+1],"#ff9d1c",s,true);
+  (ai.remove||[]).forEach(r=>{if(!r.at)return;const px=r.at[0]*W,py=r.at[1]*H,u=fr*.8;x.strokeStyle="#e53935";x.lineWidth=3.2*s;x.beginPath();x.moveTo(px-u,py-u);x.lineTo(px+u,py+u);x.moveTo(px+u,py-u);x.lineTo(px-u,py+u);x.stroke()});
+  (ai.add||[]).forEach(r=>{if(!r.at)return;const px=r.at[0]*W,py=r.at[1]*H,u=fr*.8;x.strokeStyle="#2eb85c";x.lineWidth=3.2*s;x.beginPath();x.moveTo(px-u,py);x.lineTo(px+u,py);x.moveTo(px,py-u);x.lineTo(px,py+u);x.stroke()})}
+ /* panel */
+ const R=D.getElementById("cpres");if(R){R.innerHTML=cpResult();const hc=D.getElementById("cphist");if(hc){const hx=hc.getContext("2d"),mx=Math.max(...M.hist);hc.width=256;hc.height=70;hx.clearRect(0,0,256,70);M.hist.forEach((v,i)=>{const hh=v/mx*66;hx.fillStyle=i<10?"#4a6fd0":i>=22?"#e0a020":"#8a8f98";hx.fillRect(i*8,70-hh,7,hh)})}}
+ const fp=D.getElementById("cpformp");if(fp){fp.style.display="block";if(!CP.forms){const t=newCanvas(1,1);const sm=fitCanvas(im,200);CP.forms=CPFORMS.map(f=>cpForm(f[0],sm))}
+  CPFORMS.forEach((f,i)=>{const c=D.getElementById("cpf"+i);if(c){c.width=CP.forms[i].width;c.height=CP.forms[i].height;c.getContext("2d").drawImage(CP.forms[i],0,0)}})}}
+function cpResult(){const M=CP.M,B=CP.base&&CP.base.M,ai=CP.ai;const cur=cpBars(M,ai),bs=B?cpBars(B,CP.base.ai):null;
+ const sw=h=>`<span class="cpsw" style="background:${h}" title="${h}"></span><code>${h}</code>`;
+ let html="";
+ if(B)html+=`<div class="panel"><h3>${T("修改前後","Before / after")}</h3><div class="cpcmp"><figure><img src="${CP.base.thumb}" alt="${T("修改前","Before")}"><figcaption>${T("修改前（基準）","Before (baseline)")}</figcaption></figure><figure><img src="${CP.img.toDataURL("image/jpeg",.6)}" alt="${T("修改後","After")}"><figcaption>${T("目前","Now")}</figcaption></figure></div>${cpDiff(M,B)}<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="cpbase">${T("改以目前為基準","Use current as baseline")}</button><button class="btn sm" data-act="cpclrbase">${T("清除基準","Clear baseline")}</button></div></div>`;
+ html+=`<div class="panel"><h3>${T("特質比例表","Trait chart")}</h3><p class="sub" style="font-size:12px">${T("0–100，由本機演算法估算，僅供參考。","0–100, estimated locally. A guide, not a verdict.")}${B?" "+T("刻度線＝修改前。","Tick = before."):""}</p>${cpBarRows(cur.stats,bs&&bs.stats)}<h4 style="margin:12px 0 4px">${T("畫面感受","Feeling")}${ai?` <span class="badge free">${T("含 Gemini","with Gemini")}</span>`:""}</h4>${cpBarRows(cur.tone,bs&&bs.tone)}</div>`;
+ html+=`<div class="panel"><h3>${T("輝度與色彩","Luminance & color")}</h3><canvas id="cphist" style="width:100%;max-width:320px;height:70px" aria-label="${T("亮度直方圖","Luminance histogram")}"></canvas><p class="sub" style="font-size:13px">${T("暗部","Shadows")} ${Math.round(M.sh*100)}% · ${T("中間調","Mid")} ${Math.round(M.mid*100)}% · ${T("亮部","Lights")} ${Math.round(M.hi*100)}% · ${T("平均亮度","Mean")} ${Math.round(M.meanL/2.55)}</p><div class="row" style="flex-wrap:wrap;gap:8px;margin:6px 0">${M.colors.map(c=>sw(c.hex)+`<span class="sub" style="font-size:12px">${Math.round(c.p*100)}%</span>`).join("")}</div><p class="sub" style="font-size:13px">${T("主要色約 "+M.colorCount+" 種","About "+M.colorCount+" main colors")}</p><h4 style="margin:8px 0 4px">${T(M.colorCount>8?"建議收斂配色":"建議配色（主色＋對比色＋點綴）","Suggested palette")}</h4><div class="row" style="flex-wrap:wrap;gap:8px">${cpPalette(M).map(sw).join("")}</div></div>`;
+ html+=`<div class="panel"><h3>${T("可能的問題","Possible issues")}</h3>${M.problems.length?`<ul class="cplist">${M.problems.map(p=>`<li><b style="color:${p.sev>1?"#c0392b":"#b9770e"}">${p.sev>1?"●":"○"} ${esc(p.msg)}${p.at?" ("+rgnName(p.at.x,p.at.y)+")":""}</b><br><span class="sub" style="font-size:13px">→ ${esc(p.fix)}</span></li>`).join("")}</ul>`:`<p class="sub">${T("沒有明顯問題。","No obvious issues.")}</p>`}</div>`;
+ if(ai)html+=cpAiHtml(ai);
+ html+=`<div class="btns" style="margin:8px 0"><button class="btn" data-act="cpbase">${T(B?"改以目前為基準":"設為修改前基準","Set as before baseline")}</button></div>`;return html}
+function cpDiff(M,B){const ids=M.problems.map(p=>p.id),bid=B.problems.map(p=>p.id);const fixed=B.problems.filter(p=>!ids.includes(p.id)),added=M.problems.filter(p=>!bid.includes(p.id));
+ return`<div style="font-size:13px;margin-top:8px">${fixed.length?`<div style="color:#2a8a4a">✓ ${T("已改善：","Resolved: ")}${fixed.map(p=>esc(p.msg)).join("；")}</div>`:""}${added.length?`<div style="color:#c0392b">✗ ${T("新增問題：","New: ")}${added.map(p=>esc(p.msg)).join("；")}</div>`:""}${!fixed.length&&!added.length?`<div class="sub">${T("問題清單沒有變化。","Issue list unchanged.")}</div>`:""}</div>`}
+function cpAiHtml(a){const li=(arr,mk)=>arr&&arr.length?`<ul class="cplist">${arr.map(mk).join("")}</ul>`:`<p class="sub">—</p>`;
+ return`<div class="panel"><h3>${T("Gemini 判讀","Gemini reading")}</h3>${a.summary?`<p>${esc(a.summary)}</p>`:""}<p><b>${T("構圖類型：","Composition: ")}</b>${esc(a.composition||"—")}</p><p><b>${T("視覺動線：","Reading path: ")}</b>${esc(a.flow||"—")}</p><h4>${T("構成技巧","Techniques")}</h4>${li(a.techniques,t=>`<li><b>${esc(t.name)}</b>${t.where?` <span class="sub">(${esc(t.where)})</span>`:""} ${esc(t.note||"")}</li>`)}<h4 style="color:#c0392b">✕ ${T("建議刪除／減少","Remove / reduce")}</h4>${li(a.remove,t=>`<li><b>${esc(t.what)}</b>${t.at?` <span class="sub">(${rgnName(t.at[0],t.at[1])})</span>`:""} ${esc(t.why||"")}</li>`)}<h4 style="color:#2a8a4a">＋ ${T("建議增加","Add")}</h4>${li(a.add,t=>`<li><b>${esc(t.what)}</b>${t.at?` <span class="sub">(${rgnName(t.at[0],t.at[1])})</span>`:""} ${esc(t.why||"")}</li>`)}</div>`}
+function cpNorm(j){const pt=p=>Array.isArray(p)&&p.length>=2&&isFinite(p[0])&&isFinite(p[1])?[cl01(+p[0],0,1),cl01(+p[1],0,1)]:null;const arr=a=>Array.isArray(a)?a:[];
+ return{summary:String(j.summary||""),composition:String(j.composition||""),flow:String(j.flow||""),flowPoints:arr(j.flowPoints).map(pt).filter(Boolean).slice(0,6),
+  techniques:arr(j.techniques).slice(0,8).map(t=>({name:String(t.name||""),where:String(t.where||""),note:String(t.note||"")})),
+  remove:arr(j.remove).slice(0,6).map(t=>({what:String(t.what||""),why:String(t.why||""),at:pt(t.at)})),add:arr(j.add).slice(0,6).map(t=>({what:String(t.what||""),why:String(t.why||""),at:pt(t.at)})),style:j.style&&typeof j.style==="object"?j.style:null}}
+async function cpAsk(){if(!CP.img){toast(T("請先載入圖片","Load an image first"));return}if(!AI.key)loadAI();if(!AI.key){toast(T("請先在「問 Gemini」設定 API key","Set your API key in Ask Gemini first"));return}if(CP.busy||BUSY)return;
+ CP.busy=true;docs().forEach(d=>{const e=d.getElementById("cpstat");if(e)e.textContent=T("Gemini 分析中…","Gemini is analyzing…")});
+ try{const M=CP.M,f=frameOf(CP.img);const zh=state.lang==="zh";
+  const prompt=(zh?"你是插畫構圖老師。請分析這張圖，只回傳 JSON，不要其他文字。座標為 0–1 的比例（x 由左到右、y 由上到下）。語言：繁體中文。\n":"You are an illustration composition teacher. Analyze the image and reply with JSON only. Coordinates are 0–1 ratios (x left→right, y top→bottom). Language: English.\n")+
+  `本機量測 / measured: contrast=${Math.round(M.contrast)}, complexity=${Math.round(M.complexity)}, mainColors=${M.colorCount}, focus=${M.foci.map(q=>"("+q.x.toFixed(2)+","+q.y.toFixed(2)+")").join(" ")}.\n`+
+  `JSON schema: {"summary":"一句總評","composition":"構圖類型(三角形/S形/對角線/放射/框中框/三分法等)","flow":"視線順序與動線描述","flowPoints":[[x,y],...最多5點依閱讀順序],"techniques":[{"name":"堆疊|重複|明暗|對比|節奏|留白|漸變|對稱|…","where":"位置","note":"如何運用、效果"}],"style":{"cute":0-100,"order":0-100,"power":0-100,"calm":0-100,"lux":0-100,"retro":0-100},"remove":[{"what":"建議刪除或減弱的元素","at":[x,y],"why":"原因"}],"add":[{"what":"建議增加的元素","at":[x,y],"why":"原因"}]}\nremove 與 add 各最多 4 項，要具體且可執行。`;
+  const g=await geminiGenerate({contents:[{role:"user",parts:[{text:prompt},{inlineData:{mimeType:"image/jpeg",data:f.full.split(",")[1]}}]}],generationConfig:{responseMimeType:"application/json"}});
+  const m=g.txt.match(/\{[\s\S]*\}/);if(!m)throw new Error(T("回應不是有效的 JSON","Reply was not valid JSON"));CP.ai=cpNorm(JSON.parse(m[0]))}
+ catch(e){toast(T("分析失敗：","Analysis failed: ")+String(e.message||e).slice(0,120))}
+ CP.busy=false;docs().forEach(d=>{const e=d.getElementById("cpstat");if(e)e.textContent=""});renderToolbars();docs().forEach(drawCP)}
+function setCPImage(c){CP.img=fitCanvas(c,768);CP.M=analyzeComp(CP.img);CP.ai=null;CP.forms=null;render()}
+V.comp=()=>{const p=curProj();const imgs=p?p.items.filter(i=>i.type==="image"):[];const ovs=[["thirds","三分法","Thirds"],["gold","黃金比例","Golden"],["focus","焦點","Focus"],["flow","動線","Flow"],["heat","顯著度","Saliency"],["zone","明暗區","Value zones"],["ai","Gemini 標註","Gemini marks"]];
+ return`<h2>${T("構圖分析","Composition")}</h2><p class="sub">${T("本機演算法分析亮度、色彩、焦點與平衡（不耗 token）；Gemini 判讀為選用。圖片不會上傳，只有按下 Gemini 判讀才會送出縮小的圖。","Brightness, color, focus and balance are analyzed locally (no tokens). Gemini reading is optional; the image is sent only when you press it.")}</p>
+<div class="panel"><div class="search" style="margin:0"><input type="file" id="cpfile" accept="image/*" aria-label="${T("選擇圖片","Choose image")}">${imgs.length?`<select id="cpproj" aria-label="${T("從專案圖片載入","Load from project")}"><option value="">${T("從專案圖片載入…","Load from project…")}</option>${imgs.map(i=>`<option value="${i.id}">${esc(i.data.name)}</option>`).join("")}</select>`:""}</div>
+<div class="btns" style="margin-top:8px">${CAP.stream?`<button class="btn" data-act="cpshare">${T("從分享畫面載入","Load from shared screen")}</button>`:`<button class="btn" data-act="share">${T("分享畫面","Share screen")}</button>`}<button class="btn pri" data-act="cpai">${T("Gemini 深入判讀","Gemini reading")}</button><span id="cpstat" class="sub" style="font-size:13px"></span></div><div class="tokinfo" style="margin-top:6px">${tokText()}</div></div>
+<div class="panel"><div class="chips" style="margin:0 0 8px">${ovs.map(o=>`<button class="chip" data-act="cpov" data-v="${o[0]}" aria-pressed="${CP.ov[o[0]]}">${T(o[1],o[2])}</button>`).join("")}</div><div class="checker"><canvas id="cpcv" style="display:${CP.img?"block":"none"};max-width:100%;height:auto"></canvas>${CP.img?"":`<p class="sub" style="padding:36px;text-align:center">${T("請先載入圖片","Load an image first")}</p>`}</div></div>
+<div id="cpres"></div>
+<div class="panel" id="cpformp" style="display:none"><h3>${T("形衍九章","Nine forms")}</h3><p class="sub" style="font-size:13px">${T("把畫面解構成基本形，再換成九種表現形式重畫。點圖可下載大圖。","The image broken into basic shapes and redrawn in nine forms. Click one to download it.")}</p><div class="cpforms">${CPFORMS.map((f,i)=>`<figure><canvas id="cpf${i}" data-act="cpform" data-v="${i}" style="cursor:pointer"></canvas><figcaption>${i+1}. ${T(f[1],f[2])}</figcaption></figure>`).join("")}</div></div>`};
+
 /* ---------- mini window ---------- */
 function quickNote(D){const el=D.getElementById("qnote");const t=el&&el.value.trim();if(!t)return;const p=ensureProject();p.items.push({id:uid(),type:"note",data:{text:t}});save();el.value="";toast(T("已加入筆記","Note added"));render()}
-const KINDS=[["ask","對話","Chat"],["materials","素材搜尋","Assets"],["colors","配色","Colors"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["imgtool","圖片工具","Image tools"],["tools","我的工具","My tools"],["project","專案","Project"]];
+const KINDS=[["ask","對話","Chat"],["materials","素材搜尋","Assets"],["colors","配色","Colors"],["styles","風格範例","Styles"],["lookup","速查","Lookup"],["imgtool","圖片工具","Image tools"],["comp","構圖分析","Composition"],["tools","我的工具","My tools"],["project","專案","Project"]];
 const winOf=D=>WINS.find(x=>x.w.document===D);
 function renderMini(){WINS=WINS.filter(x=>!x.w.closed);WINS.forEach(renderWin)}
 function renderWin(W){const D=W.w.document,r=D.getElementById("miniroot");if(!r)return;
  const keep=D.getElementById("askin")?D.getElementById("askin").value:"";
- const bar=(W.pip?`<div class="draghint" aria-hidden="true">↑ ${T("拖曳上方標題列移動視窗","Drag the title bar to move")}</div>`:"")+`<div class="wbar"><select id="minikind" aria-label="${T("工具","Tool")}" style="flex:1;min-width:0;font-weight:600">${KINDS.map(k=>`<option value="${k[0]}"${W.kind===k[0]?" selected":""}>${T(k[1],k[2])}</option>`).join("")}</select><button class="btn sm" data-act="newwin">${T("＋ 視窗","+ Window")}</button><button class="btn sm" data-act="wcollapse" aria-pressed="${W.collapsed}">${W.collapsed?T("展開","Expand"):T("收合","Collapse")}</button></div>`;
+ const bar=(W.pip?`<div class="draghint" aria-hidden="true">↑ ${T("拖曳上方標題列移動視窗","Drag the title bar to move")}</div>`:"")+`<div class="wbar"><select id="minikind" aria-label="${T("工具","Tool")}" style="flex:1;min-width:0;font-weight:600">${KINDS.map(k=>`<option value="${k[0]}"${W.kind===k[0]?" selected":""}>${T(k[1],k[2])}</option>`).join("")}</select><button class="btn sm" data-act="newwin">${T("＋ 視窗","+ Window")}</button>${W.pip?"":`<button class="btn sm" data-act="wpin" aria-pressed="${!!W.pin}" title="${T("固定視窗位置與大小，回到網站時自動拉到前面","Lock position and size; bring forward when you return to the site")}">${W.pin?T("已釘住","Pinned"):T("釘住","Pin")}</button>`}<button class="btn sm" data-act="wcollapse" aria-pressed="${W.collapsed}">${W.collapsed?T("展開","Expand"):T("收合","Collapse")}</button></div>`;
  if(W.collapsed){r.innerHTML=bar+(W.kind==="ask"?`<div class="btns" id="shbar" data-mini="1" style="align-items:center">${shareHtml(true)}</div>`:"");return}
  if(W.kind!=="ask"){r.innerHTML=bar+`<div style="overflow-y:auto;flex:1;min-height:0">${V[W.kind](true)}</div>`}
  else{const o=state.projects.map(p=>`<option value="${p.id}"${p.id===state.cur?" selected":""}>${esc(p.name)} (${p.items.length})</option>`).join("");
@@ -815,11 +986,11 @@ ${toolbarHtml(true)}
 <div class="askbar" style="margin-top:0"><textarea id="askin" rows="2" placeholder="${T("輸入問題，Enter 送出","Ask, then Enter")}" aria-label="${T("問題","Question")}"></textarea><button class="btn pri" data-act="send">${T("送出","Send")}</button></div>`;
   const ta=D.getElementById("askin");if(ta&&keep)ta.value=keep}
  renderChat();drawGM(D);r.querySelectorAll("[data-mat]").forEach(el=>{const m=MATS.find(x=>x.id===el.dataset.mat);if(m)el.style.cssText=m.css});
- if(W.kind==="project")decorateBoard(r);if(W.kind==="imgtool")drawIT(D);if(D.getElementById("mmout"))calcMM(D)}
+ if(W.kind==="project")decorateBoard(r);if(W.kind==="imgtool")drawIT(D);if(W.kind==="comp")drawCP(D);if(D.getElementById("mmout"))calcMM(D)}
 function initWin(w,pipMode,kind){const d=w.document;document.querySelectorAll('style,link[rel="stylesheet"]').forEach(n=>d.head.appendChild(n.cloneNode(true)));
  const th=document.documentElement.getAttribute("data-theme");if(th)d.documentElement.setAttribute("data-theme",th);d.title=T("畫室小視窗","Atelier mini");
  d.body.innerHTML='<div class="mini" id="miniroot"></div><div class="toast" id="toast" hidden></div>';
- const W={w,pip:pipMode,kind,set:false,collapsed:false,h:620};WINS.push(W);bind(d);w.addEventListener("pagehide",()=>{WINS=WINS.filter(x=>x!==W)});renderMini()}
+ const W={w,pip:pipMode,kind,set:false,collapsed:false,h:620};WINS.push(W);bind(d);w.addEventListener("pagehide",()=>{WINS=WINS.filter(x=>x!==W);clearInterval(W.pt);if(W.mf)window.removeEventListener("focus",W.mf)});renderMini()}
 async function openMini(){if(!AI.key)loadAI();const ex=WINS.find(x=>x.pip&&!x.w.closed);if(ex){try{ex.w.focus()}catch(e){}return}
  if(!window.documentPictureInPicture){toast(T("此瀏覽器不支援浮動視窗，請用桌面版 Chrome 或 Edge","Floating windows need desktop Chrome or Edge"));return}
  let w;try{w=await documentPictureInPicture.requestWindow({width:440,height:620})}catch(e){toast(T("無法開啟浮動視窗（需在已部署的網址使用）","Could not open the floating window (use the deployed site)"));return}
@@ -910,7 +1081,7 @@ V.todo=()=>{const lab={next:["下一步","Next"],api:["需串 API","Needs API"],
 /* ---------- render ---------- */
 function render(){renderNav();renderTop();document.getElementById("view").innerHTML=V[route()]();
   document.querySelectorAll("[data-mat]").forEach(el=>{const m=MATS.find(x=>x.id===el.dataset.mat);if(m)el.style.cssText=m.css});
-  const mm=document.getElementById("mmout");if(mm)calcMM(document);if(route()==="ask")renderChat();if(route()==="project")decorateBoard(document.getElementById("view"));drawGM(document);if(route()==="imgtool")drawIT(document);renderMini()}
+  const mm=document.getElementById("mmout");if(mm)calcMM(document);if(route()==="ask")renderChat();if(route()==="project")decorateBoard(document.getElementById("view"));drawGM(document);if(route()==="imgtool")drawIT(document);if(route()==="comp")drawCP(document);renderMini()}
 function calcMM(D){const w=+D.getElementById("mmw").value,h=+D.getElementById("mmh").value,d=+D.getElementById("mmd").value;
   D.getElementById("mmout").textContent=(w>0&&h>0&&d>0)?Math.round(w/25.4*d)+" × "+Math.round(h/25.4*d)+" px":"—"}
 
@@ -951,6 +1122,7 @@ doc.addEventListener("click",async ev=>{
    case"savekey":{const el=D.getElementById("aikey");AI.key=(el?el.value:AI.key).trim();if(!saveAI())storageOK=false;docs().forEach(d=>{const k=d.getElementById("keystat");if(k)k.textContent=keyStat();const e2=d.getElementById("aikey");if(e2)e2.value=AI.key});if(AI.key&&storageOK){toast(T("✓ API key 已儲存：","✓ API key saved: ")+maskKey());const dt=D.querySelector("details.set");if(dt)dt.open=false;{const W=winOf(D);if(W){W.set=false;renderMini()}}}else toast(AI.key?T("無法儲存，請檢查瀏覽器設定","Could not save. Check browser settings"):T("請先貼上 key","Paste a key first"));break}
    case"mset":{const W=winOf(D);if(W){W.set=!W.set;renderMini()}break}
    case"newwin":openPopup(D.defaultView);break;
+   case"wpin":{const W=winOf(D);if(!W||W.pip)break;W.pin=!W.pin;if(W.pin){W.geo=[W.w.screenX,W.w.screenY,W.w.outerWidth,W.w.outerHeight];W.pt=setInterval(()=>{if(W.w.closed){clearInterval(W.pt);return}const g=W.geo,w=W.w;if(!W.collapsed&&(w.screenX!==g[0]||w.screenY!==g[1]||w.outerWidth!==g[2]||w.outerHeight!==g[3])){try{w.moveTo(g[0],g[1]);w.resizeTo(g[2],g[3])}catch(e){}}},500);W.mf=()=>{if(W.pin)try{W.w.focus()}catch(e){}};window.addEventListener("focus",W.mf);toast(T("已釘住：位置與大小固定；回到本網站時會拉到前面","Pinned: position and size locked; brought forward when you return here"))}else{clearInterval(W.pt);window.removeEventListener("focus",W.mf)}renderMini();break}
    case"wcollapse":{const W=winOf(D);if(!W)break;W.collapsed=!W.collapsed;try{if(W.collapsed){W.h=W.w.outerHeight;W.w.resizeTo(W.w.outerWidth,175)}else W.w.resizeTo(W.w.outerWidth,W.h||620)}catch(e){}renderMini();break}
    case"compact":compactChat();break;
    case"region":{const ta=D.getElementById("askin");REGQ=ta?ta.value.trim():"";if(ta)ta.value="";startRegion(D);break}
@@ -968,6 +1140,12 @@ doc.addEventListener("click",async ev=>{
    case"wnote":{const el=D.getElementById("wnote");const t=el&&el.value.trim();if(!t)break;const p=ensureProject();p.items.push({id:uid(),type:"note",data:{text:t}});save();el.value="";toast(T("已加入筆記","Note added"));renderTop();break}
    case"wask":{const el=D.getElementById("wask");const q=el&&el.value.trim();if(!q)break;el.value="";askGemini(q);{const W=winOf(D);if(W){W.kind="ask";renderMini()}else location.hash="#ask"}break}
    case"itmode":IT.mode=v;render();break;
+   case"cpov":CP.ov[v]=!CP.ov[v];b.setAttribute("aria-pressed",CP.ov[v]);docs().forEach(d=>d.querySelectorAll('[data-act="cpov"][data-v="'+v+'"]').forEach(e=>e.setAttribute("aria-pressed",CP.ov[v])));docs().forEach(drawCP);break;
+   case"cpshare":{const sc=snapshot();if(!sc){toast(T("畫面還沒準備好","Screen not ready"));break}setCPImage(sc);break}
+   case"cpai":cpAsk();break;
+   case"cpbase":if(CP.M){CP.base={M:cpSlim(CP.M),ai:CP.ai,thumb:CP.img.toDataURL("image/jpeg",.6)};toast(T("已設為修改前基準，修改後請重新載入圖片比較","Baseline saved. Load the edited image to compare."));docs().forEach(drawCP)}break;
+   case"cpclrbase":CP.base=null;docs().forEach(drawCP);break;
+   case"cpform":{if(!CP.img)break;const f=cpForm(CPFORMS[+v][0],fitCanvas(CP.img,768));const a=document.createElement("a");a.href=f.toDataURL("image/png");a.download="form-"+CPFORMS[+v][0]+".png";a.click();break}
    case"itreset":IT.mode="none";IT.ai=null;IT.bg=null;IT.style="none";IT.amt=100;IT.pal="auto";IT.tol=28;IT.feather=1;render();break;
    case"itpick":{if(IT.mode!=="color"||!IT.img)break;const r=b.getBoundingClientRect();const px=Math.max(0,Math.min(IT.img.width-1,Math.floor((ev.clientX-r.left)/r.width*IT.img.width))),py=Math.max(0,Math.min(IT.img.height-1,Math.floor((ev.clientY-r.top)/r.height*IT.img.height)));const q=IT.img.getContext("2d").getImageData(px,py,1,1).data;IT.bg=[q[0],q[1],q[2]];drawIT(D);break}
    case"itai":{if(!IT.img){toast(T("請先選擇圖片","Choose an image first"));break}const st=D.getElementById("itstat");const set=m=>{const e=D.getElementById("itstat");if(e){e.dataset.busy="1";e.textContent=m}};try{set(T("準備中…","Preparing…"));IT.ai=await aiCut(IT.img,set);IT.mode="ai";render();toast(T("AI 去背完成","AI removal done"))}catch(e){console.error(e);set(T("AI 去背失敗（可能無法連到 Hugging Face 或瀏覽器記憶體不足）：","AI removal failed (Hugging Face unreachable or out of memory): ")+(e&&e.message||e))}break}
@@ -1049,6 +1227,8 @@ doc.addEventListener("input",ev=>{const t=ev.target;const D=t.ownerDocument;
 doc.addEventListener("change",ev=>{const t=ev.target;if(t.id==="minikind"){const W=winOf(t.ownerDocument);if(W){W.kind=t.value;renderMini()}return}if(t.dataset&&t.dataset.bind&&t.dataset.bind.startsWith("ai.")){AI[t.dataset.bind.slice(3)]=t.type==="checkbox"?t.checked:t.value;if(t.dataset.bind==="ai.soft")AI.softChosen=true;if(t.dataset.bind==="ai.search")AI.searchChosen=true;if(!saveAI())storageOK=false;docs().forEach(d=>{const e=d.getElementById("keystat");if(e)e.textContent=keyStat()});return}
   if(t.dataset&&t.dataset.bind==="cur"){state.cur=t.value;confirmDel=false;save();render()}
   if(t.id==="gmpal"){GMSEL=t.value;drawGM(t.ownerDocument)}
+  if(t.id==="cpfile"&&t.files[0]){loadImgFile(t.files[0]).then(im=>setCPImage(im)).catch(()=>toast(T("無法讀取這張圖片","Could not read that image")))}
+  if(t.id==="cpproj"&&t.value){const it=curProj().items.find(x=>x.id===t.value);const im=new Image();im.onload=()=>setCPImage(im);im.src=it.data.src}
   if(t.id==="itstyle"){IT.style=t.value;drawIT(t.ownerDocument)}
   if(t.id==="itpal"){IT.pal=t.value;drawIT(t.ownerDocument)}
   if(t.id==="itproj"&&t.value){const it=curProj().items.find(x=>x.id===t.value);const im=new Image();im.onload=()=>setITImage(im);im.src=it.data.src}
